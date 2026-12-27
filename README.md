@@ -8,7 +8,7 @@
 
 **Aktualisieren**
 
-Die geöffnete Seite fragt etwa alle zwei Minuten bei GitHub nach neuen Daten und übernimmt sie. Während des Bearbeitens und im Hintergrund pausiert das.
+Die geöffnete Seite schaut alle 30 Sekunden nach neuen Daten und übernimmt sie, wenn `stand` in `stammbaum.json` höher ist. Während des Bearbeitens und im Hintergrund pausiert das.
 
 **Drucken**
 

@@ -446,10 +446,10 @@ addEventListener('click',e=>{if(e.detail&&performance.now()-klickSperre<80){e.st
 const roh=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),b64=b=>{let t='';new Uint8Array(b).forEach(x=>t+=String.fromCharCode(x));return btoa(t)};
 const MERK='stammbaum-passwort',ENTWURF='stammbaum-entwurf',ZUGANG='stammbaum-zugang';
 const ablage={lesen(k){try{return localStorage.getItem(k)}catch(e){return null}},setzen(k,w){try{w?localStorage.setItem(k,w):localStorage.removeItem(k);return true}catch(e){return false}}};
-let PW='',KOPF=null;const schluessel=new Map();
+let PW='',KOPF=null,STAND=0;const schluessel=new Map();
 function schloss(k){const id=k.salz+k.runden;if(!schluessel.has(id))schluessel.set(id,(async()=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:roh(k.salz),iterations:k.runden},await crypto.subtle.importKey('raw',new TextEncoder().encode(PW),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']))());return schluessel.get(id)}
 async function auf_(d){return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:roh(d.iv)},await schloss(d),roh(d.inhalt))))}
-async function zu_(x){const iv=crypto.getRandomValues(new Uint8Array(12)),k={runden:KOPF.runden,salz:KOPF.salz};return JSON.stringify({...k,iv:b64(iv),inhalt:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await schloss(k),new TextEncoder().encode(JSON.stringify(x))))})}
+async function zu_(x){const iv=crypto.getRandomValues(new Uint8Array(12)),k={runden:KOPF.runden,salz:KOPF.salz};return JSON.stringify({...k,stand:Math.max(Date.now(),STAND+1),iv:b64(iv),inhalt:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await schloss(k),new TextEncoder().encode(JSON.stringify(x))))})}
 
 /* ---------- GitHub ---------- */
 const ORT='https://api.github.com/repos/xXBrunsXx/Stammbaum/contents/stammbaum.json';
@@ -480,9 +480,9 @@ async function speichern(){
   try{
     for(let v=0;;v++){
       const g=await github(ORT+'?ref=main');if(g.status===401)throw{zugang:'Der Zugang ist abgelaufen oder ungültig. Bitte neu verbinden.'};if(!g.ok)throw new Error();
-      const j=await g.json(),neu=await auf_(JSON.parse(atob(j.content.replace(/\s/g,'')))),fertig=mischen(BASIS,D,neu);
-      const a=await github(ORT,{method:'PUT',body:JSON.stringify({message:'Stammbaum bearbeitet',branch:'main',sha:j.sha,content:btoa(await zu_(fertig)+'\n')})});
-      if(a.ok){BASIS=fertig;D=kopie(fertig);verlauf=[];pause=Date.now()+60000;break}
+      const j=await g.json(),da=JSON.parse(atob(j.content.replace(/\s/g,''))),neu=await auf_(da),fertig=mischen(BASIS,D,neu);STAND=Math.max(STAND,da.stand||0);const block=await zu_(fertig);
+      const a=await github(ORT,{method:'PUT',body:JSON.stringify({message:'Stammbaum bearbeitet',branch:'main',sha:j.sha,content:btoa(block+'\n')})});
+      if(a.ok){BASIS=fertig;D=kopie(fertig);verlauf=[];STAND=JSON.parse(block).stand;break}
       if((a.status===409||a.status===422)&&v<2)continue;
       if([401,403,404].includes(a.status))throw{zugang:'GitHub hat das Speichern abgelehnt. Der Zugang braucht für das Repository „Stammbaum“ die Berechtigung „Contents: Read and write“.'};
       throw new Error();
@@ -503,8 +503,9 @@ function zugang(fehler){
 }
 
 /* ---------- Automatisch aktualisieren ---------- */
-// GitHub erlaubt ohne Zugang 60 Abfragen je Stunde und Anschluss, deshalb nur alle zwei Minuten und nur, wenn die Seite sichtbar ist
-let geprueft=Date.now(),pause=0,laeuft=false,seiteGeprueft=Date.now(),seiteGemeldet=false;
+// Alle 30 Sekunden, solange die Seite sichtbar ist. GitHub erlaubt ohne Zugang nur 60 Abfragen je Stunde und Anschluss,
+// deshalb kommt dazwischen die eigene Datei der Seite dran. „stand“ zählt nur aufwärts und verhindert, dass ein älterer Stand gewinnt.
+let geprueft=Date.now(),direkt=Date.now(),pause=0,laeuft=false,seiteGeprueft=Date.now(),seiteGemeldet=false;
 const beschaeftigt=()=>aktiv||zug||document.querySelector('dialog[open]')||$('q').value||F_().classList.contains('zieht');
 function uebernehmen(neu){
   if(gleich(neu,BASIS))return;
@@ -517,11 +518,14 @@ function uebernehmen(neu){
   melden(!dazu.length?'Der Stammbaum wurde aktualisiert.':dazu.length<3?'Neu im Stammbaum: '+dazu.join(' und ')+'.':dazu.length+' neue Personen im Stammbaum.');
 }
 async function nachsehen(zurueck){
-  if(!D||laeuft||document.hidden||beschaeftigt()||Date.now()<pause)return;laeuft=true;geprueft=Date.now();
+  if(!D||laeuft||document.hidden||beschaeftigt())return;laeuft=true;geprueft=Date.now();
   try{
-    const mit=TOKEN,basis=BASIS,a=await github(ORT+'?ref=main');
-    if(a.ok){const neu=await auf_(JSON.parse(atob((await a.json()).content.replace(/\s/g,''))));if(!beschaeftigt()&&BASIS===basis)uebernehmen(neu)}
-    else pause=Math.max(Date.now()+(mit?600000:300000),1000*(+a.headers.get('x-ratelimit-remaining')===0&&+a.headers.get('x-ratelimit-reset')||0));
+    const mit=TOKEN,basis=BASIS,api=Date.now()>=pause&&(mit||Date.now()-direkt>=(zurueck?60000:120000));let d=null;
+    if(api){direkt=Date.now();const a=await github(ORT+'?ref=main');
+      if(a.ok)d=JSON.parse(atob((await a.json()).content.replace(/\s/g,'')));
+      else pause=Math.max(Date.now()+(mit?600000:300000),1000*(+a.headers.get('x-ratelimit-remaining')===0&&+a.headers.get('x-ratelimit-reset')||0))}
+    if(!d){const a=await fetch('stammbaum.json?'+Date.now(),{cache:'no-store'});if(a.ok)d=await a.json()}
+    if(d&&d.stand>STAND){const neu=await auf_(d);if(!beschaeftigt()&&BASIS===basis){STAND=d.stand;uebernehmen(neu)}}
   }catch(e){}
   // Hat sich die Seite selbst geändert?
   if(zurueck||Date.now()-seiteGeprueft>600000)try{seiteGeprueft=Date.now();
@@ -532,11 +536,11 @@ async function nachsehen(zurueck){
   }catch(e){}
   laeuft=false;
 }
-setInterval(()=>{if(Date.now()-geprueft>=(TOKEN?60000:120000))nachsehen()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-geprueft>20000)nachsehen(true)});
+setInterval(()=>{if(Date.now()-geprueft>=30000)nachsehen()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-geprueft>10000)nachsehen(true)});
 /* ---------- Öffnen ---------- */
 async function oeffnen(pw){
-  PW=pw;schluessel.clear();const{d}=await holen(),stand=await auf_(d);KOPF={runden:d.runden,salz:d.salz};
+  PW=pw;schluessel.clear();const{d}=await holen(),stand=await auf_(d);KOPF={runden:d.runden,salz:d.salz};STAND=d.stand||0;
   BASIS=stand;D=kopie(stand);let offen=0;
   const z=ablage.lesen(ZUGANG),en=ablage.lesen(ENTWURF);
   if(z)try{TOKEN=(await auf_(JSON.parse(z))).t}catch(e){}

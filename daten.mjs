@@ -28,7 +28,7 @@ if (was === 'lesen') {
   // Salz bleibt gleich, damit Entwürfe und Zugang auf den Geräten lesbar bleiben
   const salz = roh(d.salz), iv = crypto.getRandomValues(new Uint8Array(12));
   const inhalt = await subtle.encrypt({ name: 'AES-GCM', iv }, await schluessel(salz, d.runden), new TextEncoder().encode(JSON.stringify(daten)));
-  const block = JSON.stringify({ runden: d.runden, salz: b64(salz), iv: b64(iv), inhalt: b64(inhalt) });
+  const block = JSON.stringify({ runden: d.runden, salz: b64(salz), stand: Math.max(Date.now(), (d.stand || 0) + 1), iv: b64(iv), inhalt: b64(inhalt) });
   writeFileSync(DATEI, block + '\n');
   console.log('Verschlüsselt:', daten.personen.length, 'Personen,', daten.infos.length, 'Infos');
 }
