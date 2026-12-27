@@ -225,7 +225,7 @@ function daten(p){
   const a=f(p.r.Geboren),b=f(p.r.Gestorben);
   if(a&&b)return a+' – '+b;if(a)return '* '+a;if(b)return '† '+b;return p.r.Gestorben||'';
 }
-const initialen=p=>{const t=kurz(p).replace(/^(Dr\.|Frau|Witwe)\s+/,'').split(/[\s-]+/);return (t[0][0]+(t.length>1?t[t.length-1][0]:'')).toUpperCase()};
+const initialen=p=>{const t=kurz(p).replace(/^(Dr\.|Frau|Witwe)\s+/,'').replace(/\s*(\/.*|\(\?\).*)$/,'').split(/[\s-]+/);return (t[0][0]+(t.length>1?t[t.length-1][0]:'')).toUpperCase()};
 const NS='http://www.w3.org/2000/svg';
 function form(tag,attr,in_){const e=document.createElementNS(NS,tag);for(const k in attr)e.setAttribute(k,attr[k]);if(in_)in_.append(e);return e}
 function zeichnen(){
