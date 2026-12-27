@@ -54,6 +54,7 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 #hinweise:empty{display:none}
 [hidden]{display:none!important}
 .p.lose{border-style:dashed}
+.p.pause{border:5px solid #ff9a1f;padding:0 10.5px}
 .p.ziel{box-shadow:0 0 0 5px var(--link)}
 .p.gezogen{opacity:.35}
 #geist{position:fixed;z-index:5;left:0;top:0;pointer-events:none;transform-origin:0 0;box-shadow:0 14px 40px #000c}
@@ -259,7 +260,7 @@ function zeichnen(){
       b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
       t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));if(z)t.append(el('span',z));
       if(ort||r.Beruf){const o=el('span','','o');if(ort){const v=form('svg',{'class':'pin',viewBox:'0 0 12 14'},o);form('path',{d:'M6 13C3 9.500 1.500 7.500 1.500 5.200a4.500 4.500 0 0 1 9 0C10.500 7.500 9 9.500 6 13z'},v)}o.append(ort||r.Beruf);t.append(o)}
-      b.append(el('span',initialen(p),'i'),t);b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+', Infos anzeigen');
+      b.append(el('span',initialen(p),'i'),t);if(/pausiert/i.test(r.Recherche||''))b.classList.add('pause');b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+(r.Recherche?', Recherche '+r.Recherche:'')+', Infos anzeigen');
       b.onclick=()=>zeigen(p);b.onfocus=()=>{if(b.matches(':focus-visible'))sichtbar(p)};b._p=p;baum.append(b);p.knopf=b})});
   gross={w,h:rechts.length*(H+LUECKE)-LUECKE};
 }
@@ -599,7 +600,7 @@ function pdfBauen(format){
   o+='[] 0 d\n';
   const rund=(x,y,w,ho,r)=>{const k=r*.4477;return n(x+r)+' '+n(y)+' m '+n(x+w-r)+' '+n(y)+' l '+[x+w-k,y,x+w,y+k,x+w,y+r].map(n).join(' ')+' c '+n(x+w)+' '+n(y+ho-r)+' l '+[x+w,y+ho-k,x+w-k,y+ho,x+w-r,y+ho].map(n).join(' ')+' c '+n(x+r)+' '+n(y+ho)+' l '+[x+k,y+ho,x,y+ho-k,x,y+ho-r].map(n).join(' ')+' c '+n(x)+' '+n(y+r)+' l '+[x,y+k,x+k,y,x+r,y].map(n).join(' ')+' c h '};
   alle.forEach((p,i)=>{const x=X(p.x),y=Y(p.y),w=B*s,ho=h*s,f=FARBEN[p.gen%FARBEN.length][0],pfad=rund(x,y-ho,w,ho,14*s),t=zeilen[i];
-    o+='q '+pfad+'W n 1 1 1 rg '+[x,y-ho,w,ho].map(n).join(' ')+' re f '+farbe(f,'rg')+' '+[x,y-ho,10*s,ho].map(n).join(' ')+' re f Q\n'+farbe(f,'RG')+' '+n(Math.max(.7,2*s))+' w '+pfad+'S\n';
+    o+='q '+pfad+'W n 1 1 1 rg '+[x,y-ho,w,ho].map(n).join(' ')+' re f '+farbe(f,'rg')+' '+[x,y-ho,10*s,ho].map(n).join(' ')+' re f Q\n'+(/pausiert/i.test(p.r.Recherche||'')?farbe('#f08000','RG')+' '+n(Math.max(2,7*s)):farbe(f,'RG')+' '+n(Math.max(.7,2*s)))+' w '+pfad+'S\n';
     let v=(h-hoch(t))/2;const tx=x+22*s;
     t.n.forEach(z=>{o+=text(z,tx,y-(v+g*.9)*s,g*s,1,'#111727');v+=g*1.18});t.z.forEach(z=>{o+=text(z,tx,y-(v+g*.78)*s,g*.8*s,0,'#424b5f');v+=g*1.02})});
   const lose=alle.filter(p=>p.lose).length;
