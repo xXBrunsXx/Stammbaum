@@ -242,11 +242,11 @@ function zeichnen(){
         if(/vermutet/i.test(k.r.Abstammung||''))e.setAttribute('stroke-dasharray','7 7')})});
     // Verbindungen, die eine Reihe überspringen
     g.forEach(p=>p.eltern.filter(e=>e.gen!==p.gen-1).forEach(e=>{const x=e.x+B/2,y=e.y+H,kx=p.x+B/2,d=(p.y-y)*.5;form('path',{d:'M'+x+' '+y+'C'+x+' '+(y+d)+' '+kx+' '+(p.y-d)+' '+kx+' '+p.y},svg)}));
-    g.forEach(p=>p.partner.forEach(q=>{if(p.gen<q.gen)form('path',{d:'M'+(p.x+B/2)+' '+(p.y+H/2)+'L'+(q.x+B/2)+' '+(q.y+H/2),'stroke-dasharray':'4 5'},svg)}));
+    g.forEach(p=>p.partner.forEach(q=>{if(p.gen<q.gen)form('path',{d:'M'+(p.x+B/2)+' '+(p.y+H/2)+'L'+(q.x+B/2)+' '+(q.y+H/2)},svg)}));
     g.forEach(p=>p.partner.forEach(q=>{const id=[p.id,q.id].sort().join('|');if(fertig.has(id)||p.gen!==q.gen)return;fertig.add(id);
       const[a,b]=p.x<q.x?[p,q]:[q,p],y=a.y+H/2;
-      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x,'stroke-dasharray':'4 5'},svg);form('circle',{cx:m,cy:y,r:5,fill:'#090c14'},svg)}
-      else form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14','stroke-dasharray':'4 5'},svg)}));
+      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:5,fill:'#090c14'},svg)}
+      else form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14'},svg)}));
     g.forEach(p=>{const b=el('button','','p'+(p.lose?' lose':'')),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r,ort=r.Geburtsort||r.Sterbeort;
       b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
       t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));if(z)t.append(el('span',z));
