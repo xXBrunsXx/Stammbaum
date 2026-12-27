@@ -23,7 +23,7 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 .i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--f),var(--g))}
 .t{min-width:0;flex:1;line-height:1.35}
 .t b,.t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.t b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25;overflow-wrap:break-word}
+.t b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.25;overflow-wrap:break-word}
 .t b{font-size:18px;font-weight:600}.t span{font-size:15px;color:#c3cadb}.t .o{font-size:14px;color:var(--soft)}
 #baum .o svg.pin{position:static;display:inline-block;width:12px;height:14px;margin-right:5px;vertical-align:-2px;stroke:currentColor;stroke-width:1.6;overflow:visible}
 .gruppe{position:absolute;margin:0;font-size:16px;color:var(--soft);white-space:nowrap}
@@ -567,7 +567,9 @@ const zeichenListe=s=>[...String(s).normalize('NFC')].flatMap(c=>c.charCodeAt(0)
 const textBreite=(s,g,fett)=>zeichenListe(s).reduce((n,c)=>{const k=c.normalize('NFD').charCodeAt(0);return n+(k>31&&k<127?BREIT[fett][k-32]:c==='ß'?611:556)},0)*g/1000;
 const hex=s=>'<'+zeichenListe(s).map(c=>(SONDER[c]||c.charCodeAt(0)).toString(16).padStart(2,'0')).join('')+'>';
 // Auf höchstens zwei Zeilen verteilen, möglichst schmal
-function umbruch(s,g){const w=s.split(/\s+/);let best=[s];for(let i=1;i<w.length;i++){const z=[w.slice(0,i).join(' '),w.slice(i).join(' ')],m=t=>Math.max(...t.map(x=>textBreite(x,g,1)));if(best.length===1||m(z)<=m(best))best=z}return best}
+function umbruch(s,g){const w=s.split(/\s+/);let best=[s];for(let i=1;i<w.length;i++){const z=[w.slice(0,i).join(' '),w.slice(i).join(' ')],m=t=>Math.max(...t.map(x=>textBreite(x,g,1)));if(best.length===1||m(z)<=m(best))best=z}
+  // Lange Namen bekommen eine dritte Zeile
+  if(w.length>4){const m=t=>Math.max(...t.map(x=>textBreite(x,g,1)));for(let i=1;i<w.length-1;i++)for(let j=i+1;j<w.length;j++){const z=[w.slice(0,i),w.slice(i,j),w.slice(j)].map(x=>x.join(' '));if(m(z)<m(best))best=z}}return best}
 function pdfBauen(format){
   const[PB,PH]=format==='A3'?[1190.55,841.89]:[841.89,595.28],R=28,KOPF=40,FUSS=18,BW=PB-2*R,BH=PH-2*R-KOPF-FUSS,innen=B-34;
   const alle=[...P.values()],reihen=Math.max(...alle.map(p=>p.gen))+1,zus=p=>[p.r.Geburtsname&&'geb. '+p.r.Geburtsname,[p.r.Geboren&&'* '+p.r.Geboren,p.r.Gestorben&&'† '+p.r.Gestorben].filter(Boolean).join('  ')].filter(Boolean);
