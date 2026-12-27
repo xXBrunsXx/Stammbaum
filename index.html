@@ -200,7 +200,10 @@ function anordnen(g){
       r.forEach((b,j)=>{st.push({v:ziel[j]-vor,n:1,o:[vor]});vor+=b.w+ABSTAND;
         while(st.length>1&&st[st.length-2].v>st[st.length-1].v){const y=st.pop(),x=st.pop();st.push({v:(x.v*x.n+y.v*y.n)/(x.n+y.n),n:x.n+y.n,o:x.o.concat(y.o)})}});
       st.forEach(s=>s.o.forEach(o=>{r[i++].x=s.v+o}))});
-    return F.reduce((s,f)=>s+f.k.reduce((t,k)=>t+Math.abs(platz(k)-knoten(f))*(k.direkt?2:1),0)+f.k.reduce((t,k,i)=>t+(i&&platz(f.k[i-1])>platz(k)?60:0),0),0)};
+    // Kreuzende Linien zwischen zwei Familien möglichst vermeiden
+    let kreuz=0;for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){const a=F[i],b=F[j];if(a.e[0].gen!==b.e[0].gen)continue;const d=knoten(a)-knoten(b);
+      a.k.forEach(k=>b.k.forEach(q=>{if((platz(k)-platz(q))*d<0)kreuz+=500}))}
+    return kreuz+F.reduce((s,f)=>s+f.k.reduce((t,k)=>t+Math.abs(platz(k)-knoten(f))*(k.direkt?2:1),0)+f.k.reduce((t,k,i)=>t+(i&&platz(f.k[i-1])>platz(k)?60:0),0),0)};
   // Reihenfolge schrittweise verbessern
   let best=legen(),rest=1500,besser=true;
   while(besser&&rest>0){besser=false;
