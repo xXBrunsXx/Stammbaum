@@ -6,6 +6,10 @@
 
 „Bearbeiten“ wählen, Personen anlegen und Karten aufeinanderziehen. „Speichern“ schreibt `stammbaum.json` über die GitHub-Schnittstelle. Dafür braucht jedes Gerät einmal einen fein eingestellten Zugangsschlüssel nur für dieses Repository mit „Contents: Read and write“. Er liegt verschlüsselt im Browser.
 
+**Drucken**
+
+„PDF“ erzeugt den ganzen Stammbaum als eine Seite in A4 oder A3. Das geschieht im Browser, das PDF selbst ist nicht verschlüsselt.
+
 **Von Hand ändern**
 
 Vorher immer `git pull`, weil auch die Seite Änderungen einträgt.

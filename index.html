@@ -46,6 +46,10 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 #zoom svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #zoom output{min-width:54px;text-align:center;font-variant-numeric:tabular-nums}
 #zoom i{width:1px;height:24px;background:var(--rule);margin:0 4px}
+#pdf{position:fixed;z-index:1;right:16px;top:calc(76px + env(safe-area-inset-top));min-height:52px;border-radius:20px;display:flex;align-items:center;gap:10px}
+#pdf svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bearb #pdf{display:none}
+@media(min-width:900px){#pdf{top:12px}}
 #hinweise{position:fixed;left:16px;bottom:calc(84px + env(safe-area-inset-bottom));margin:0;padding:10px 14px 10px 30px;max-width:320px;max-height:30vh;overflow:auto;font-size:14px;border:1px solid var(--rule);border-radius:14px;background:var(--flaeche)}
 #hinweise:empty{display:none}
 [hidden]{display:none!important}
@@ -116,6 +120,7 @@ a{color:var(--link)}
 <button id="auf">Öffnen</button><p id="meldung" role="alert"></p></form>
 <div id="app" hidden><main id="flaeche"><div id="baum"></div></main>
 <div id="suche" role="search"><label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" aria-label="Person suchen" placeholder="Person suchen (Name, Ort, Jahr)…"></label><ul id="treffer" aria-live="polite"></ul></div>
+<button class="kn" id="pdf" aria-label="Stammbaum als PDF drucken"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/></svg>PDF</button>
 <div id="zoom"><button id="minus" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button><output id="prozent"></output><button id="plus" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button><i></i><button id="alles" aria-label="Ganzen Stammbaum zeigen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button></div>
 <div id="leiste"><button class="kn" id="modus">Bearbeiten</button><button class="kn" id="neup" hidden>+ Person</button><button class="kn" id="zurueck" aria-label="Rückgängig" title="Rückgängig" hidden><svg viewBox="0 0 24 24"><path d="M8 5L3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button><button class="kn haupt" id="sichern" hidden>Speichern</button></div>
 <div id="toast" role="status" hidden><span></span><button type="button" hidden>Rückgängig</button></div>
@@ -515,6 +520,64 @@ async function versuch(pw,gemerkt){
 }
 $('tor').onsubmit=e=>{e.preventDefault();versuch($('pw').value.trim())};
 if(ablage.lesen(MERK))versuch(ablage.lesen(MERK),true);
+/* ---------- Druck-PDF ---------- */
+// Zeichenbreiten der PDF-Schriften Helvetica und Helvetica-Bold, Zeichen 32 bis 126
+const BREIT=[[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]];
+const SONDER={'–':150,'—':151,'†':134,'„':132,'“':147,'”':148,'‚':130,'‘':145,'’':146,'…':133,'€':128};
+const zeichenListe=s=>[...String(s).normalize('NFC')].flatMap(c=>c.charCodeAt(0)<256||SONDER[c]?[c]:[...c.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].map(x=>x.charCodeAt(0)<256?x:'?'));
+const textBreite=(s,g,fett)=>zeichenListe(s).reduce((n,c)=>{const k=c.normalize('NFD').charCodeAt(0);return n+(k>31&&k<127?BREIT[fett][k-32]:c==='ß'?611:556)},0)*g/1000;
+const hex=s=>'<'+zeichenListe(s).map(c=>(SONDER[c]||c.charCodeAt(0)).toString(16).padStart(2,'0')).join('')+'>';
+// Auf höchstens zwei Zeilen verteilen, möglichst schmal
+function umbruch(s,g){const w=s.split(/\s+/);let best=[s];for(let i=1;i<w.length;i++){const z=[w.slice(0,i).join(' '),w.slice(i).join(' ')],m=t=>Math.max(...t.map(x=>textBreite(x,g,1)));if(best.length===1||m(z)<=m(best))best=z}return best}
+function pdfBauen(format){
+  const[PB,PH]=format==='A3'?[1190.55,841.89]:[841.89,595.28],R=28,KOPF=40,FUSS=18,BW=PB-2*R,BH=PH-2*R-KOPF-FUSS,innen=B-34;
+  const alle=[...P.values()],reihen=Math.max(...alle.map(p=>p.gen))+1,zus=p=>[p.r.Geburtsname&&'geb. '+p.r.Geburtsname,[p.r.Geboren&&'* '+p.r.Geboren,p.r.Gestorben&&'† '+p.r.Gestorben].filter(Boolean).join('  ')].filter(Boolean);
+  // Eine Schriftgröße für alle Karten, damit nichts abgeschnitten wird
+  let g=30;const passt=()=>alle.every(p=>(textBreite(kurz(p),g,1)<=innen?[kurz(p)]:umbruch(kurz(p),g)).every(z=>textBreite(z,g,1)<=innen)&&zus(p).every(z=>textBreite(z,g*.8,0)<=innen));
+  while(g>14&&!passt())g-=.5;
+  const zeilen=alle.map(p=>({n:textBreite(kurz(p),g,1)<=innen?[kurz(p)]:umbruch(kurz(p),g),z:zus(p)})),hoch=t=>t.n.length*g*1.18+t.z.length*g*1.02;
+  const h=Math.max(...zeilen.map(hoch))+26,luft=70;
+  const s=Math.min(BW/gross.w,BH/(reihen*h+(reihen-1)*luft),1.1),l=reihen>1?Math.min(150,(BH/s-reihen*h)/(reihen-1)):0;
+  const ox=R+(BW-gross.w*s)/2,oy=R+KOPF+(BH-(reihen*h+(reihen-1)*l)*s)/2;
+  const n=x=>+x.toFixed(2),X=x=>n(ox+x*s),Y=y=>{const i=Math.floor(Math.max(0,y)/(H+LUECKE)),r=y-i*(H+LUECKE);return n(PH-oy-(i*(h+l)+(r<=H?r*h/H:h+(r-H)*l/LUECKE))*s)};
+  const farbe=(c,op)=>[1,3,5].map(i=>n(parseInt(c.substr(i,2),16)/255)).join(' ')+' '+op;
+  const text=(t,x,y,gr,fett,c)=>'BT '+farbe(c,'rg')+' /F'+(fett?2:1)+' '+n(gr)+' Tf '+n(x)+' '+n(y)+' Td '+hex(t)+' Tj ET\n';
+  let o='1 J 1 j\n';
+  const titel=D.titel||'Stammbaum',d=new Date(),stand='Stand '+d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+alle.length+' Personen';
+  o+=text(titel,R,PH-R-20,22,1,'#111727')+text(stand,PB-R-textBreite(stand,10,0),PH-R-18,10,0,'#5a6377');
+  // Linien aus der gezeichneten Ansicht übernehmen
+  o+=farbe('#6b7690','RG')+' '+n(Math.max(.7,2.4*s))+' w\n';
+  document.querySelectorAll('#baum>svg>path').forEach(e=>{const t=e.getAttribute('d').match(/[a-zA-Z]|-?[\d.]+/g);let i=0,b='',x=0,y=0;const z=()=>+t[i++];o+=e.hasAttribute('stroke-dasharray')?'[4 4] 0 d ':'[] 0 d ';
+    while(i<t.length){if(/[a-z]/i.test(t[i]))b=t[i++];
+      if(b==='M'||b==='L'){x=z();y=z();o+=X(x)+' '+Y(y)+(b==='M'?' m ':' l ')}
+      else if(b==='C'){const c=[z(),z(),z(),z(),z(),z()];x=c[4];y=c[5];o+=[X(c[0]),Y(c[1]),X(c[2]),Y(c[3]),X(x),Y(y)].join(' ')+' c '}
+      else if(b==='H'){x=z();o+=X(x)+' '+Y(y)+' l '}
+      else if(b==='v'){y+=z();o+=X(x)+' '+Y(y)+' l '}
+      else break}
+    o+='S\n'});
+  o+='[] 0 d\n';
+  const rund=(x,y,w,ho,r)=>{const k=r*.4477;return n(x+r)+' '+n(y)+' m '+n(x+w-r)+' '+n(y)+' l '+[x+w-k,y,x+w,y+k,x+w,y+r].map(n).join(' ')+' c '+n(x+w)+' '+n(y+ho-r)+' l '+[x+w,y+ho-k,x+w-k,y+ho,x+w-r,y+ho].map(n).join(' ')+' c '+n(x+r)+' '+n(y+ho)+' l '+[x+k,y+ho,x,y+ho-k,x,y+ho-r].map(n).join(' ')+' c '+n(x)+' '+n(y+r)+' l '+[x,y+k,x+k,y,x+r,y].map(n).join(' ')+' c h '};
+  alle.forEach((p,i)=>{const x=X(p.x),y=Y(p.y),w=B*s,ho=h*s,f=FARBEN[p.gen%FARBEN.length][0],pfad=rund(x,y-ho,w,ho,14*s),t=zeilen[i];
+    o+='q '+pfad+'W n 1 1 1 rg '+[x,y-ho,w,ho].map(n).join(' ')+' re f '+farbe(f,'rg')+' '+[x,y-ho,10*s,ho].map(n).join(' ')+' re f Q\n'+farbe(f,'RG')+' '+n(Math.max(.7,2*s))+' w '+pfad+'S\n';
+    let v=(h-hoch(t))/2;const tx=x+22*s;
+    t.n.forEach(z=>{o+=text(z,tx,y-(v+g*.9)*s,g*s,1,'#111727');v+=g*1.18});t.z.forEach(z=>{o+=text(z,tx,y-(v+g*.78)*s,g*.8*s,0,'#424b5f');v+=g*1.02})});
+  const lose=alle.filter(p=>p.lose).length;
+  if(lose)o+=text(lose+(lose===1?' Person ist':' Personen sind')+' noch nicht eingeordnet.',R,R,9,0,'#5a6377');
+  const T=['<</Type/Catalog/Pages 2 0 R/Lang(de)>>','<</Type/Pages/Kids[3 0 R]/Count 1>>','<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+PB+' '+PH+']/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>/Contents 4 0 R>>','<</Length '+o.length+'>>\nstream\n'+o+'\nendstream',...['','-Bold'].map(f=>'<</Type/Font/Subtype/Type1/BaseFont/Helvetica'+f+'/Encoding/WinAnsiEncoding>>'),'<</Title '+hex(titel)+'>>'];
+  let a='%PDF-1.4\n';const ab=T.map((t,i)=>{const w=a.length;a+=(i+1)+' 0 obj\n'+t+'\nendobj\n';return w}),xr=a.length;
+  a+='xref\n0 '+(T.length+1)+'\n0000000000 65535 f \n'+ab.map(w=>String(w).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(T.length+1)+'/Root 1 0 R/Info 7 0 R>>\nstartxref\n'+xr+'\n%%EOF\n';
+  return new Blob([a],{type:'application/pdf'});
+}
+async function pdfAusgeben(format){
+  const name='Stammbaum-'+format+'.pdf',b=pdfBauen(format),datei=new File([b],name,{type:'application/pdf'}),apple=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+  $('form').close();
+  // Auf iPhone und iPad führt das Teilen-Menü direkt zu „Drucken“ und „In Dateien sichern“
+  if(apple&&navigator.canShare&&navigator.canShare({files:[datei]}))try{await navigator.share({files:[datei]});return}catch(e){if(e.name==='AbortError')return}
+  const u=URL.createObjectURL(b),l=el('a');l.href=u;l.download=name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);melden('Das PDF „'+name+'“ ist gespeichert.');
+}
+$('pdf').onclick=()=>{const c=dialog('Als PDF drucken'),w=el('div','','wahl');c.append(el('p','Der ganze Stammbaum auf einer Seite im Querformat, mit hellem Hintergrund.'));
+  [['A4','Für den normalen Drucker'],['A3','Größer und besser lesbar, zum Beispiel im Copyshop']].forEach(([f,t])=>{const b=el('button',f);b.type='button';b.append(el('small',t));b.onclick=()=>pdfAusgeben(f);w.append(b)});
+  c.append(w,el('p','Das PDF ist nicht mit dem Passwort geschützt. Gib es nur an Menschen weiter, die die Namen sehen dürfen.','leise'))};
 $('plus').onclick=()=>zoomen(zoom*1.25);$('minus').onclick=()=>zoomen(zoom/1.25);$('alles').onclick=alles;
 addEventListener('resize',()=>{if(D)setzen()});
 })();
