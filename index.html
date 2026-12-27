@@ -459,7 +459,7 @@ function mischen(basis,mein,neu){
   const a=nachID(basis),m=nachID(mein),e=kopie(neu),n=nachID(e);
   m.forEach((r,id)=>{const alt=a.get(id);if(!alt&&!n.has(id)){e.personen.push(kopie(r));return}const z=n.get(id);if(!z)return;const v=alt||{};
     new Set([...Object.keys(v),...Object.keys(r)]).forEach(k=>{if((v[k]||'')!==(r[k]||'')){if(r[k])z[k]=r[k];else delete z[k]}})});
-  const weg=new Set([...a.keys()].filter(id=>!m.has(id)));e.personen=e.personen.filter(r=>!weg.has(r.ID));
+  const weg=new Set([...a.keys()].filter(id=>!m.has(id)&&(!n.has(id)||felderGleich(a.get(id),n.get(id)))));e.personen=e.personen.filter(r=>!weg.has(r.ID));
   const da=new Set(e.personen.map(r=>r.ID));e.infos=e.infos.filter(i=>da.has(i['Person-ID'])||!weg.has(i['Person-ID']));
   e.personen.forEach(r=>{ROLLEN.forEach(k=>{if(weg.has(r[k]))delete r[k]});const l=liste(r['Partner-IDs']);if(l.some(i=>weg.has(i)))partnerIDs(r,l.filter(i=>!weg.has(i)))});
   return e;
