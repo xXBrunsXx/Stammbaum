@@ -180,6 +180,18 @@ function teile(){
   for(const p of P.values())if(frei.has(p))los(p);
   return erg;
 }
+/* ---------- Seiten: väterlich (links, -1) / mütterlich (rechts, +1) / Mitte (0) ---------- */
+function seiten(){
+  P.forEach(p=>{p.seite=0;p._s=false});
+  const start=P.get(D.start);if(!start)return;
+  const dad=P.get(start.r['Vater-ID']),mom=P.get(start.r['Mutter-ID']);
+  start._s=true;if(mom)mom._s=true;
+  const flut=(root,val)=>{if(!root||root._s)return;const s=[root];
+    while(s.length){const p=s.pop();if(p._s)continue;p._s=true;p.seite=val;
+      [...p.eltern,...p.kinder,...p.partner].forEach(q=>{if(!q._s)s.push(q)})}};
+  flut(dad,-1);
+  if(mom){mom._s=false;flut(mom,1)}
+}
 function anordnen(g){
   // Paare und Mehrfachehen bleiben als Block zusammen
   const block=new Map(),reihen=[];
@@ -190,6 +202,7 @@ function anordnen(g){
     const mitte=m[0],rest=[...mitte.partner.filter(x=>m.includes(x)),...m.slice(1).filter(x=>!mitte.partner.includes(x))],li=[],re=[];
     rest.forEach((x,i)=>(i%2?li:re).push(x));
     const b={m:[...li.reverse(),mitte,...re],x:0};b.w=b.m.length*B+(b.m.length-1)*PAAR;
+    b.seite=Math.sign(b.m.reduce((s,q)=>s+(q.seite||0),0));
     b.m.forEach(q=>block.set(q,b));(reihen[p.gen]=reihen[p.gen]||[]).push(b)});
   const platz=q=>{const b=block.get(q);return b.x+b.m.indexOf(q)*(B+PAAR)+B/2};
   const fam=new Map();
@@ -197,6 +210,7 @@ function anordnen(g){
   const F=[...fam.values()],knoten=f=>mittel(f.e.map(platz)),zug=new Map();
   reihen.forEach(r=>r.forEach(b=>zug.set(b,[])));
   for(let i=0;i<reihen.length;i++)reihen[i]=reihen[i]||[];
+  reihen.forEach(r=>r.sort((a,b)=>a.seite-b.seite));
   F.forEach(f=>{f.k.forEach(k=>zug.get(block.get(k)).push({f,k}));new Set(f.e.map(x=>block.get(x))).forEach(b=>zug.get(b).push({f,e:1}))});
   const legen=(runden=10)=>{
     reihen.forEach(r=>{let x=0;r.forEach(b=>{b.x=x;x+=b.w+ABSTAND})});
@@ -210,7 +224,8 @@ function anordnen(g){
     // Kreuzende Linien zwischen zwei Familien möglichst vermeiden
     let kreuz=0;for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){const a=F[i],b=F[j];if(a.e[0].gen!==b.e[0].gen)continue;const d=knoten(a)-knoten(b);
       a.k.forEach(k=>b.k.forEach(q=>{if((platz(k)-platz(q))*d<0)kreuz+=500}))}
-    return kreuz+F.reduce((s,f)=>s+f.k.reduce((t,k)=>t+Math.abs(platz(k)-knoten(f))*(k.direkt?2:1),0)+f.k.reduce((t,k,i)=>t+(i&&platz(f.k[i-1])>platz(k)?60:0),0),0)};
+    let seitP=0;reihen.forEach(r=>{for(let i=1;i<r.length;i++)if(r[i-1].seite>r[i].seite)seitP+=200000});
+    return seitP+kreuz+F.reduce((s,f)=>s+f.k.reduce((t,k)=>t+Math.abs(platz(k)-knoten(f))*(k.direkt?2:1),0)+f.k.reduce((t,k,i)=>t+(i&&platz(f.k[i-1])>platz(k)?60:0),0),0)};
   // Reihenfolge schrittweise verbessern
   let best=legen(),rest=1500,besser=true;
   while(besser&&rest>0){besser=false;
@@ -238,7 +253,7 @@ function form(tag,attr,in_){const e=document.createElementNS(NS,tag);for(const k
 function zeichnen(){
   const baum=$('baum');baum.replaceChildren();
   P.forEach(p=>p.direkt=false);const s=P.has(D.start)?[P.get(D.start)]:[];while(s.length){const p=s.pop();if(!p.direkt){p.direkt=true;s.push(...p.eltern)}}
-  const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),T=teile(),L=T.map(anordnen),h0=L[0],rechts=[...h0.rechts];
+  const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),T=teile();seiten();const L=T.map(anordnen),h0=L[0],rechts=[...h0.rechts];
   let w=h0.w;
   // Nicht verbundene Personen dorthin, wo neben dem Baum Platz ist, möglichst nicht in die unterste Reihe
   let links=rechts.map(()=>w),wo=0;const anzahl=rechts.length;
