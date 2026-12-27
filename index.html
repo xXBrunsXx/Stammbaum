@@ -479,7 +479,7 @@ async function speichern(){
       const g=await github(ORT+'?ref=main');if(g.status===401)throw{zugang:'Der Zugang ist abgelaufen oder ungültig. Bitte neu verbinden.'};if(!g.ok)throw new Error();
       const j=await g.json(),neu=await auf_(JSON.parse(atob(j.content.replace(/\s/g,'')))),fertig=mischen(BASIS,D,neu);
       const a=await github(ORT,{method:'PUT',body:JSON.stringify({message:'Stammbaum bearbeitet',branch:'main',sha:j.sha,content:btoa(await zu_(fertig)+'\n')})});
-      if(a.ok){BASIS=fertig;D=kopie(fertig);verlauf=[];break}
+      if(a.ok){BASIS=fertig;D=kopie(fertig);verlauf=[];pause=Date.now()+60000;break}
       if((a.status===409||a.status===422)&&v<2)continue;
       if([401,403,404].includes(a.status))throw{zugang:'GitHub hat das Speichern abgelehnt. Der Zugang braucht für das Repository „Stammbaum“ die Berechtigung „Contents: Read and write“.'};
       throw new Error();
@@ -499,6 +499,38 @@ function zugang(fehler){
     catch(x){TOKEN=alt;ok.disabled=false;fe.textContent=x===1?'GitHub kennt diesen Schlüssel nicht. Bitte vollständig kopieren.':x===2?'Der Schlüssel hat keinen Zugriff auf das Repository „Stammbaum“.':'GitHub ist gerade nicht erreichbar.'}};
 }
 
+/* ---------- Automatisch aktualisieren ---------- */
+// GitHub erlaubt ohne Zugang 60 Abfragen je Stunde und Anschluss, deshalb nur alle zwei Minuten und nur, wenn die Seite sichtbar ist
+let geprueft=Date.now(),pause=0,laeuft=false,seiteGeprueft=Date.now(),seiteGemeldet=false;
+const beschaeftigt=()=>aktiv||zug||document.querySelector('dialog[open]')||$('q').value||F_().classList.contains('zieht');
+function uebernehmen(neu){
+  if(gleich(neu,BASIS))return;
+  const vorher=new Set(D.personen.map(r=>r.ID)),f=F_(),x=(f.clientWidth/2-px)/zoom-B/2,y=(f.clientHeight/2-py)/zoom-H/2;
+  D=mischen(BASIS,D,neu);BASIS=neu;verlauf=[];document.title=D.titel;
+  // Der Ausschnitt bleibt bei der Person stehen, die gerade in der Mitte ist
+  const da=nachID(D);let anker=null,nah=Infinity;P.forEach(p=>{const a=Math.hypot(p.x-x,p.y-y);if(da.has(p.id)&&a<nah){nah=a;anker=p.id}});
+  entwurfSichern();anzeigen(anker);
+  const dazu=D.personen.filter(r=>!vorher.has(r.ID)).map(r=>r.Kurzname||r.Name);
+  melden(!dazu.length?'Der Stammbaum wurde aktualisiert.':dazu.length<3?'Neu im Stammbaum: '+dazu.join(' und ')+'.':dazu.length+' neue Personen im Stammbaum.');
+}
+async function nachsehen(zurueck){
+  if(!D||laeuft||document.hidden||beschaeftigt()||Date.now()<pause)return;laeuft=true;geprueft=Date.now();
+  try{
+    const mit=TOKEN,basis=BASIS,a=await github(ORT+'?ref=main');
+    if(a.ok){const neu=await auf_(JSON.parse(atob((await a.json()).content.replace(/\s/g,''))));if(!beschaeftigt()&&BASIS===basis)uebernehmen(neu)}
+    else pause=Math.max(Date.now()+(mit?600000:300000),1000*(+a.headers.get('x-ratelimit-remaining')===0&&+a.headers.get('x-ratelimit-reset')||0));
+  }catch(e){}
+  // Hat sich die Seite selbst geändert?
+  if(zurueck||Date.now()-seiteGeprueft>600000)try{seiteGeprueft=Date.now();
+    const a=await fetch(location.pathname,{cache:'no-cache'}),t=a.ok?await a.text():'',teile=[...document.querySelectorAll('body>script,head>style')].map(e=>e.textContent);
+    if(t.includes('id="flaeche"')&&!teile.every(x=>t.includes(x))){let zuletzt=0;try{zuletzt=+sessionStorage.getItem('stammbaum-neu')||0}catch(e){}
+      if(zurueck&&ablage.lesen(MERK)&&!beschaeftigt()&&Date.now()-zuletzt>900000){try{sessionStorage.setItem('stammbaum-neu',Date.now());location.reload()}catch(e){}}
+      else if(!seiteGemeldet){seiteGemeldet=true;melden('Es gibt eine neue Version der Seite. Lade sie bei Gelegenheit neu.')}}
+  }catch(e){}
+  laeuft=false;
+}
+setInterval(()=>{if(Date.now()-geprueft>=(TOKEN?60000:120000))nachsehen()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-geprueft>20000)nachsehen(true)});
 /* ---------- Öffnen ---------- */
 async function oeffnen(pw){
   PW=pw;schluessel.clear();const{d}=await holen(),stand=await auf_(d);KOPF={runden:d.runden,salz:d.salz};
