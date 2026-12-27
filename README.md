@@ -1,12 +1,18 @@
 # Stammbaum
 
-Eine einzelne HTML-Seite, die ohne Server läuft. Alle Personendaten stehen verschlüsselt in `index.html` (AES-256-GCM, Schlüssel aus dem Passwort per PBKDF2). Ohne Passwort sind sie nicht lesbar.
+`index.html` ist die Seite, sie läuft ohne eigenen Server. Alle Personendaten stehen verschlüsselt in `stammbaum.json` (AES-256-GCM, Schlüssel aus dem Passwort per PBKDF2). Ohne Passwort sind sie nicht lesbar.
 
-**Daten ändern**
+**Auf der Seite bearbeiten**
+
+„Bearbeiten“ wählen, Personen anlegen und Karten aufeinanderziehen. „Speichern“ schreibt `stammbaum.json` über die GitHub-Schnittstelle. Dafür braucht jedes Gerät einmal einen fein eingestellten Zugangsschlüssel nur für dieses Repository mit „Contents: Read and write“. Er liegt verschlüsselt im Browser.
+
+**Von Hand ändern**
+
+Vorher immer `git pull`, weil auch die Seite Änderungen einträgt.
 
 1. `STAMMBAUM_PASSWORT=… node daten.mjs lesen` erzeugt `daten.json`.
 2. `daten.json` bearbeiten: `personen` (eine Person je Eintrag, verbunden über `Vater-ID`, `Mutter-ID`, `Partner-IDs`) und `infos` (beliebig viele je `Person-ID`).
 3. `STAMMBAUM_PASSWORT=… node daten.mjs schreiben` prüft die IDs und verschlüsselt neu.
-4. Nur `index.html` einchecken.
+4. `stammbaum.json` einchecken.
 
 Das Passwort und `daten.json` gehören nie ins Repository.
