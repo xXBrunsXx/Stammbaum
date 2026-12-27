@@ -18,13 +18,13 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 #flaeche.zieht{cursor:grabbing}
 #baum{position:absolute;left:0;top:0;transform-origin:0 0}
 #baum svg{position:absolute;left:0;top:0;overflow:visible;fill:none;stroke:#9fb0dc;stroke-width:3.5}
-.p{position:absolute;width:256px;height:108px;padding:0 14px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#2a3450,#212a41);display:flex;gap:14px;align-items:center;text-align:left;touch-action:none}
+.p{position:absolute;width:320px;height:160px;padding:0 16px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#2a3450,#212a41);display:flex;gap:14px;align-items:center;text-align:left;touch-action:none}
 .p.da{box-shadow:0 0 0 4px var(--link)}
 .i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--f),var(--g))}
 .t{min-width:0;flex:1;line-height:1.35}
 .t b,.t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.t b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.25;overflow-wrap:break-word}
-.t b{font-size:18px;font-weight:600}.t span{font-size:15px;color:#c3cadb}.t .o{font-size:14px;color:var(--soft)}
+.t b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;overflow-wrap:break-word}
+.t b{font-size:19px;font-weight:600;margin-bottom:2px}.t span{font-size:15px;color:#c3cadb}.t .o{font-size:14.5px;color:var(--soft)}
 #baum .o svg.pin{position:static;display:inline-block;width:12px;height:14px;margin-right:5px;vertical-align:-2px;stroke:currentColor;stroke-width:1.6;overflow:visible}
 .gruppe{position:absolute;margin:0;font-size:16px;color:var(--soft);white-space:nowrap}
 #suche{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;max-width:520px;margin:auto}
@@ -57,6 +57,12 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 .p.pause{border:5px solid #ff9a1f;padding:0 10.5px}
 .p.ziel{box-shadow:0 0 0 5px var(--link)}
 .p.gezogen{opacity:.35}
+.heirat{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:13px;line-height:1;color:var(--soft);background:var(--bg);border:1px solid var(--rule);border-radius:11px;padding:3px 9px;pointer-events:none}
+.doks{display:grid;gap:4px;margin-top:8px}
+.doks figure{margin:0 0 12px}
+.doks a{display:block}
+.doks img{width:100%;border-radius:10px;border:1px solid var(--rule);display:block}
+.doks figcaption{font-size:14px;color:var(--soft);margin-top:5px}
 #geist{position:fixed;z-index:5;left:0;top:0;pointer-events:none;transform-origin:0 0;box-shadow:0 14px 40px #000c}
 .bearb .p{cursor:grab}
 #leiste{position:fixed;z-index:1;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px}
@@ -134,7 +140,7 @@ a{color:var(--link)}
 'use strict';
 // Zwei Farben je Generation, von der ältesten zur jüngsten
 const FARBEN=[['#5b62d8','#2f62d0'],['#2b83a6','#2a7c6c'],['#2e8a5c','#4a8238'],['#8d4be0','#a636b4'],['#b0591c','#9c6a10'],['#c23f68','#a63a8e']];
-const B=256,H=108,PAAR=46,ABSTAND=60,LUECKE=116;
+const B=320,H=160,PAAR=46,ABSTAND=60,LUECKE=116;
 const $=id=>document.getElementById(id);
 let D=null,P=new Map(),zoom=1,px=0,py=0,gross={w:0,h:0};
 
@@ -253,13 +259,17 @@ function zeichnen(){
     g.forEach(p=>p.eltern.filter(e=>e.gen!==p.gen-1).forEach(e=>{const x=e.x+B/2,y=e.y+H,kx=p.x+B/2,d=(p.y-y)*.5;form('path',{d:'M'+x+' '+y+'C'+x+' '+(y+d)+' '+kx+' '+(p.y-d)+' '+kx+' '+p.y},svg)}));
     g.forEach(p=>p.partner.forEach(q=>{if(p.gen<q.gen)form('path',{d:'M'+(p.x+B/2)+' '+(p.y+H/2)+'L'+(q.x+B/2)+' '+(q.y+H/2)},svg)}));
     g.forEach(p=>p.partner.forEach(q=>{const id=[p.id,q.id].sort().join('|');if(fertig.has(id)||p.gen!==q.gen)return;fertig.add(id);
-      const[a,b]=p.x<q.x?[p,q]:[q,p],y=a.y+H/2;
-      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:6,fill:'#182033'},svg)}
-      else form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14'},svg)}));
+      const[a,b]=p.x<q.x?[p,q]:[q,p],y=a.y+H/2;let hx,hy;
+      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:6,fill:'#182033'},svg);hx=m;hy=y}
+      else{form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14'},svg);hx=(a.x+b.x)/2+B/2;hy=a.y-14}
+      const he=a.r.Heirat||b.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=hx+'px';et.style.top=hy+'px';baum.append(et)}}));
     g.forEach(p=>{const b=el('button','','p'+(p.lose?' lose':'')),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r,ort=r.Geburtsort||r.Sterbeort;
       b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
-      t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));if(z)t.append(el('span',z));
-      if(ort||r.Beruf){const o=el('span','','o');if(ort){const v=form('svg',{'class':'pin',viewBox:'0 0 12 14'},o);form('path',{d:'M6 13C3 9.500 1.500 7.500 1.500 5.200a4.500 4.500 0 0 1 9 0C10.500 7.500 9 9.500 6 13z'},v)}o.append(ort||r.Beruf);t.append(o)}
+      t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));
+      const linie=(sym,dat,ort)=>{const teile=[dat,ort].filter(Boolean);if(teile.length)t.append(el('span',sym+' '+teile.join(' · '),'o'))};
+      linie('*',r.Geboren,r.Geburtsort);linie('†',r.Gestorben,r.Sterbeort);
+      if(!r.Geboren&&!r.Gestorben&&z)t.append(el('span',z,'o'));
+      if(r.Beruf)t.append(el('span',r.Beruf,'o'));
       b.append(el('span',initialen(p),'i'),t);if(/pausiert/i.test(r.Recherche||''))b.classList.add('pause');b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+(r.Recherche?', Recherche '+r.Recherche:'')+', Infos anzeigen');
       b.onclick=()=>zeigen(p);b.onfocus=()=>{if(b.matches(':focus-visible'))sichtbar(p)};b._p=p;baum.append(b);p.knopf=b})});
   gross={w,h:rechts.length*(H+LUECKE)-LUECKE};
@@ -302,7 +312,7 @@ function anfang(){
 const glatt=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
 function suchen(){
   const w=glatt($('q').value).split(/\s+/).filter(Boolean),l=$('treffer');l.replaceChildren();if(!w.length)return[];
-  const erg=[...P.values()].map(p=>{const name=glatt([p.r.Name,p.r.Kurzname].join(' ')),text=name+' '+glatt([...Object.entries(p.r).filter(([k])=>!/ID/.test(k)).map(x=>x[1]),...p.infos.flatMap(i=>[i.Datum,i.Info])].join(' '));
+  const erg=[...P.values()].map(p=>{const name=glatt([p.r.Name,p.r.Kurzname].join(' ')),text=name+' '+glatt([...Object.entries(p.r).filter(([k])=>!/ID/.test(k)&&k!=='Dokumente').map(x=>x[1]),...p.infos.flatMap(i=>[i.Datum,i.Info])].join(' '));
     return w.every(x=>text.includes(x))?[p,w.every(x=>name.includes(x))?0:1]:null}).filter(Boolean).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
   erg.forEach(p=>{const li=el('li'),b=el('button',p.r.Name||p.id);b.type='button';const z=[daten(p),p.r.Beruf].filter(Boolean).join(', ');if(z)b.append(el('span',z));b.onclick=()=>finden(p);li.append(b);l.append(li)});
   if(!erg.length)l.append(el('li','Niemand gefunden.'));
@@ -314,7 +324,7 @@ $('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const t=suchen();if(
 $('flaeche').addEventListener('pointerdown',()=>{$('treffer').replaceChildren();$('q').blur()});
 
 /* ---------- Personenkarte ---------- */
-const BEKANNT=['_zeile','ID','Name','Kurzname','Geboren','Geburtsort','Gestorben','Sterbeort','Beruf','Vater-ID','Mutter-ID','Abstammung','Partner-IDs','Über die Person','Offene Fragen'];
+const BEKANNT=['_zeile','ID','Name','Kurzname','Geboren','Geburtsort','Gestorben','Sterbeort','Beruf','Vater-ID','Mutter-ID','Abstammung','Partner-IDs','Über die Person','Offene Fragen','Dokumente'];
 const INFOFELDER=['_zeile','Person-ID','Datum','Info','Quelle','Link'];
 const istLink=s=>/^https?:\/\/\S+$/i.test(s||'');
 function verweis(url,text){const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
@@ -330,6 +340,10 @@ function zeigen(p){
   Object.keys(r).filter(s=>!BEKANNT.includes(s)).forEach(s=>zeile(s,r[s]));
   if(dl.children.length)c.append(dl);
   if(r['Über die Person'])c.append(el('p',r['Über die Person']));
+  if(r.Dokumente){c.append(el('h3','Dokumente'));const dd=el('div','','doks');
+    r.Dokumente.split('\n').map(s=>s.trim()).filter(Boolean).forEach(eintrag=>{const i=eintrag.indexOf('|'),titel=i<0?'':eintrag.slice(0,i).trim(),datei=(i<0?eintrag:eintrag.slice(i+1)).trim();
+      const src=/^data:/.test(datei)?datei:'dokumente/'+datei;const fig=el('figure'),a=el('a'),img=el('img');a.href=src;a.target='_blank';a.rel='noopener noreferrer';img.src=src;img.alt=titel||'Dokument';img.loading='lazy';a.append(img);fig.append(a);if(titel)fig.append(el('figcaption',titel));dd.append(fig)});
+    c.append(dd)}
   const geschw=[...new Set(p.eltern.flatMap(e=>e.kinder))].filter(x=>x!==p);
   const verw=[['Eltern',p.eltern],['Partner',p.partner],['Geschwister',geschw],['Kinder',p.kinder]].filter(v=>v[1].length);
   if(verw.length){c.append(el('h3','Familie'));verw.forEach(([t,l])=>{const z=el('div','','verw');z.append(el('span',t));const w=el('div');z.append(w);
