@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090c14">
+<meta name="theme-color" content="#182033">
 <meta name="robots" content="noindex,nofollow">
 <title>Stammbaum</title>
 <style>
-:root{color-scheme:dark;--bg:#090c14;--flaeche:#111727;--ink:#eef1f8;--soft:#a3acc2;--line:#465069;--card:#1a2236;--link:#8fb4ff;--rule:#29324a}
+:root{color-scheme:dark;--bg:#182033;--flaeche:#202a41;--ink:#eef1f8;--soft:#b3bcd1;--line:#5a6685;--card:#2a3552;--link:#8fb4ff;--rule:#3b4768}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--link);outline-offset:3px}
 h1{font-size:24px;line-height:1.2;margin:0 0 14px}
-#flaeche{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background-image:radial-gradient(circle,#242c40 1.2px,transparent 1.5px)}
+#flaeche{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background-image:radial-gradient(circle,#323d59 1.2px,transparent 1.5px)}
 #flaeche.zieht{cursor:grabbing}
 #baum{position:absolute;left:0;top:0;transform-origin:0 0}
-#baum svg{position:absolute;left:0;top:0;overflow:visible;fill:none;stroke:#4a546e;stroke-width:2}
-.p{position:absolute;width:256px;height:108px;padding:0 14px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#171d2f,#0e1322);display:flex;gap:14px;align-items:center;text-align:left;touch-action:none}
+#baum svg{position:absolute;left:0;top:0;overflow:visible;fill:none;stroke:#9fb0dc;stroke-width:3.5}
+.p{position:absolute;width:256px;height:108px;padding:0 14px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#2a3450,#212a41);display:flex;gap:14px;align-items:center;text-align:left;touch-action:none}
 .p.da{box-shadow:0 0 0 4px var(--link)}
 .i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--f),var(--g))}
 .t{min-width:0;flex:1;line-height:1.35}
@@ -250,7 +250,7 @@ function zeichnen(){
     g.forEach(p=>p.partner.forEach(q=>{if(p.gen<q.gen)form('path',{d:'M'+(p.x+B/2)+' '+(p.y+H/2)+'L'+(q.x+B/2)+' '+(q.y+H/2)},svg)}));
     g.forEach(p=>p.partner.forEach(q=>{const id=[p.id,q.id].sort().join('|');if(fertig.has(id)||p.gen!==q.gen)return;fertig.add(id);
       const[a,b]=p.x<q.x?[p,q]:[q,p],y=a.y+H/2;
-      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:5,fill:'#090c14'},svg)}
+      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:6,fill:'#182033'},svg)}
       else form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14'},svg)}));
     g.forEach(p=>{const b=el('button','','p'+(p.lose?' lose':'')),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r,ort=r.Geburtsort||r.Sterbeort;
       b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
@@ -546,7 +546,7 @@ function pdfBauen(format){
   const titel=D.titel||'Stammbaum',d=new Date(),stand='Stand '+d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+alle.length+' Personen';
   o+=text(titel,R,PH-R-20,22,1,'#111727')+text(stand,PB-R-textBreite(stand,10,0),PH-R-18,10,0,'#5a6377');
   // Linien aus der gezeichneten Ansicht übernehmen
-  o+=farbe('#6b7690','RG')+' '+n(Math.max(.7,2.4*s))+' w\n';
+  o+=farbe('#4c5875','RG')+' '+n(Math.max(1.1,3.6*s))+' w\n';
   document.querySelectorAll('#baum>svg>path').forEach(e=>{const t=e.getAttribute('d').match(/[a-zA-Z]|-?[\d.]+/g);let i=0,b='',x=0,y=0;const z=()=>+t[i++];o+=e.hasAttribute('stroke-dasharray')?'[4 4] 0 d ':'[] 0 d ';
     while(i<t.length){if(/[a-z]/i.test(t[i]))b=t[i++];
       if(b==='M'||b==='L'){x=z();y=z();o+=X(x)+' '+Y(y)+(b==='M'?' m ':' l ')}
