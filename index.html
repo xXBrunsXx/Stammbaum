@@ -270,7 +270,7 @@ function alles(){const f=F_(),o=84,u=88;zoom=Math.min(1,(f.clientWidth-32)/gross
 function mitte(p,z){const f=F_();zoom=z||zoom;px=f.clientWidth/2-(p.x+B/2)*zoom;py=f.clientHeight/2-(p.y+H/2)*zoom;setzen()}
 function sichtbar(p){const f=F_(),x=px+p.x*zoom,y=py+p.y*zoom;if(x<8||y<76||x+B*zoom>f.clientWidth-8||y+H*zoom>f.clientHeight-80)mitte(p)}
 function anfang(){
-  const p=P.get(D.start),f=F_();if(!p||(f.clientWidth-32)/gross.w>=.33)return alles();
+  const p=P.get(D.start),f=F_();if(!p||(f.clientWidth-32)/gross.w>=.28)return alles();
   const g=[...new Set(p.eltern.flatMap(e=>e.kinder))],m=g.length?mittel(g.map(q=>q.x+B/2)):p.x+B/2;
   zoom=Math.min(.75,(f.clientWidth-24)/(B*2+ABSTAND));px=f.clientWidth/2-m*zoom;py=f.clientHeight-104-(p.y+H)*zoom;setzen();
 }
