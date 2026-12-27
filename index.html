@@ -18,13 +18,13 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 #flaeche.zieht{cursor:grabbing}
 #baum{position:absolute;left:0;top:0;transform-origin:0 0}
 #baum svg{position:absolute;left:0;top:0;overflow:visible;fill:none;stroke:#9fb0dc;stroke-width:3.5}
-.p{position:absolute;width:320px;height:160px;padding:0 16px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#2a3450,#212a41);display:flex;gap:14px;align-items:center;text-align:left;touch-action:none}
+.p{position:absolute;width:320px;height:164px;padding:16px;border:1.5px solid color-mix(in srgb,var(--f) 65%,transparent);border-radius:18px;background:linear-gradient(135deg,#2a3450,#212a41);display:flex;gap:14px;align-items:flex-start;text-align:left;touch-action:none}
 .p.da{box-shadow:0 0 0 4px var(--link)}
 .i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--f),var(--g))}
 .t{min-width:0;flex:1;line-height:1.35}
 .t b,.t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;overflow-wrap:break-word}
-.t b{font-size:19px;font-weight:600;margin-bottom:2px}.t span{font-size:15px;color:#c3cadb}.t .o{font-size:14.5px;color:var(--soft)}
+.t b{font-size:19px;font-weight:600;min-height:2.4em;margin-bottom:3px}.t span{font-size:15px;line-height:1.5;color:#c3cadb}.t .o{font-size:14.5px;color:var(--soft)}
 #baum .o svg.pin{position:static;display:inline-block;width:12px;height:14px;margin-right:5px;vertical-align:-2px;stroke:currentColor;stroke-width:1.6;overflow:visible}
 .gruppe{position:absolute;margin:0;font-size:16px;color:var(--soft);white-space:nowrap}
 #suche{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;max-width:520px;margin:auto}
@@ -57,7 +57,7 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 .p.pause{border:5px solid #ff9a1f;padding:0 10.5px}
 .p.ziel{box-shadow:0 0 0 5px var(--link)}
 .p.gezogen{opacity:.35}
-.heirat{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:13px;line-height:1;color:var(--soft);background:var(--bg);border:1px solid var(--rule);border-radius:11px;padding:3px 9px;pointer-events:none}
+.heirat{position:absolute;z-index:2;transform:translate(-50%,-50%);white-space:nowrap;font-size:13px;font-weight:600;line-height:1;color:#e7ecf8;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:4px 10px;pointer-events:none;box-shadow:0 2px 8px #0006}
 .doks{display:grid;gap:4px;margin-top:8px}
 .doks figure{margin:0 0 12px}
 .doks a{display:block}
@@ -140,7 +140,7 @@ a{color:var(--link)}
 'use strict';
 // Zwei Farben je Generation, von der ältesten zur jüngsten
 const FARBEN=[['#5b62d8','#2f62d0'],['#2b83a6','#2a7c6c'],['#2e8a5c','#4a8238'],['#8d4be0','#a636b4'],['#b0591c','#9c6a10'],['#c23f68','#a63a8e']];
-const B=320,H=160,PAAR=46,ABSTAND=60,LUECKE=116;
+const B=320,H=164,PAAR=132,ABSTAND=64,LUECKE=116;
 const $=id=>document.getElementById(id);
 let D=null,P=new Map(),zoom=1,px=0,py=0,gross={w:0,h:0};
 
