@@ -351,14 +351,13 @@ function zeichnen(){
     if(!par.length)return;const stark=p.direkt&&par.every(e=>e.direkt);
     if(par.length<2||Math.abs(par[0].x-par[1].x)<10)kante(mittel(par.map(e=>e.x)),mittel(par.map(e=>e.y))+H/2,p,stark);
     else par.forEach(e=>kante(e.x,e.y+H/2,p,stark))});
-  // Partner-Verbindung nur zwischen benachbarten Paaren
+  // Zwischen Ehepartnern keine Linie – nur die ⚭-Markierung (Heiratsdatum) bei benachbarten Paaren
   const fertig=new Set();
   P.forEach(p=>p.partner.forEach(qq=>{const id=[p.id,qq.id].sort().join('|');if(fertig.has(id))return;fertig.add(id);
     if(p.x==null||qq.x==null)return;const dx=Math.abs(p.x-qq.x),dy=Math.abs(p.y-qq.y);
-    if(dx>B*0.8||dy>(H+34)*2.3)return;let d,mx,my;
-    if(dx<10){const x=p.x+B/2,[a,b]=p.y<qq.y?[p,qq]:[qq,p];d='M'+x+' '+(a.y+H)+'V'+b.y;mx=x;my=(a.y+H+b.y)/2}
-    else{const y=p.y+H/2,[a,b]=p.x<qq.x?[p,qq]:[qq,p];d='M'+(a.x+B)+' '+y+'H'+b.x;mx=(a.x+B+b.x)/2;my=y}
-    form('path',{d,stroke:'#9fb0dc','stroke-width':3.2},svg);
+    if(dx>B*0.8||dy>(H+34)*2.3)return;let mx,my;
+    if(dx<10){const x=p.x+B/2,[a,b]=p.y<qq.y?[p,qq]:[qq,p];mx=x;my=(a.y+H+b.y)/2}
+    else{const y=p.y+H/2,[a,b]=p.x<qq.x?[p,qq]:[qq,p];mx=(a.x+B+b.x)/2;my=y}
     const he=p.r.Heirat||qq.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=mx+'px';et.style.top=my+'px';baum.append(et)}}));
   // Personenkarten
   P.forEach(p=>{const b=el('button','','p'),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r;
