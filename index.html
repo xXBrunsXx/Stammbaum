@@ -340,17 +340,30 @@ function zeichnen(){
   const baum=$('baum');baum.replaceChildren();
   const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),Pget=id=>id?P.get(id):null;
   ahnenLayout();
-  // Abstammung: vom Elternpaar zum gemeinsamen Kind (eine Linie je Paar; an der Naht je Elternteil)
-  const kante=(ex,ey,p,stark)=>{const cy=p.y+H/2;let d;
-    if(Math.abs(ex-p.x)<10)d='M'+(ex+B/2)+' '+ey+'V'+cy;
-    else{const links=ex<p.x,x1=links?ex+B:ex,x2=links?p.x:p.x+B,mx=(x1+x2)/2;d='M'+x1+' '+ey+'H'+mx+'V'+cy+'H'+x2}
-    const path=form('path',{d,stroke:stark?'#9fb0dc':'#49536f','stroke-width':stark?3.2:2},svg);
-    if(/vermutet/i.test(p.r.Abstammung||''))path.setAttribute('stroke-dasharray','7 7')};
+  // Abstammung: je Elternpaar EINE Klammer (Stamm -> Schiene -> Stiche), einheitliche ruhige Linien
+  const LF='#6f7ca6',LW=2.4;
+  const linie=(d,dash)=>{const path=form('path',{d,stroke:LF,'stroke-width':LW},svg);if(dash)path.setAttribute('stroke-dasharray','7 7')};
+  const grp=new Map();
   P.forEach(p=>{if(p.x==null)return;
     const par=[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].filter(e=>e&&e.x!=null);
-    if(!par.length)return;const stark=p.direkt&&par.every(e=>e.direkt);
-    if(par.length<2||Math.abs(par[0].x-par[1].x)<10)kante(mittel(par.map(e=>e.x)),mittel(par.map(e=>e.y))+H/2,p,stark);
-    else par.forEach(e=>kante(e.x,e.y+H/2,p,stark))});
+    if(!par.length)return;const key=par.map(e=>e.id).sort().join('|');
+    if(!grp.has(key))grp.set(key,{par,kids:[]});grp.get(key).kids.push(p)});
+  grp.forEach(({par,kids})=>{const dash=k=>/vermutet/i.test(k.r.Abstammung||'');
+    // Naht: Eltern auf verschiedenen Seiten -> je Elternteil Linie zu jedem Kind
+    if(par.length===2&&Math.abs(par[0].x-par[1].x)>=10){
+      kids.forEach(k=>par.forEach(e=>{const ey=e.y+H/2,cy=k.y+H/2,li=e.x<k.x,x1=li?e.x+B:e.x,x2=li?k.x:k.x+B,mx=(x1+x2)/2;
+        linie('M'+x1+' '+ey+'H'+mx+'V'+cy+'H'+x2,dash(k))}));return}
+    const ex=mittel(par.map(e=>e.x)),ey=mittel(par.map(e=>e.y))+H/2;
+    const ys=kids.map(k=>k.y+H/2),y0=Math.min(ey,...ys),y1=Math.max(ey,...ys);
+    if(kids.every(k=>Math.abs(k.x-ex)<10)){
+      const sx=mittel(kids.map(k=>k.x))-32;
+      linie('M'+ex+' '+ey+'H'+sx);linie('M'+sx+' '+y0+'V'+y1);
+      kids.forEach(k=>linie('M'+sx+' '+(k.y+H/2)+'H'+k.x,dash(k)));
+    }else{
+      const re=mittel(kids.map(k=>k.x))>ex,x1=re?ex+B:ex,mx=re?(x1+Math.min(...kids.map(k=>k.x)))/2:(x1+Math.max(...kids.map(k=>k.x+B)))/2;
+      linie('M'+x1+' '+ey+'H'+mx);linie('M'+mx+' '+y0+'V'+y1);
+      kids.forEach(k=>{const x2=re?k.x:k.x+B;linie('M'+mx+' '+(k.y+H/2)+'H'+x2,dash(k))});
+    }});
   // Zwischen Ehepartnern keine Linie – nur die ⚭-Markierung (Heiratsdatum) bei benachbarten Paaren
   const fertig=new Set();
   P.forEach(p=>p.partner.forEach(qq=>{const id=[p.id,qq.id].sort().join('|');if(fertig.has(id))return;fertig.add(id);
