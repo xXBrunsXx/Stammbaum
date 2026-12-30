@@ -314,22 +314,26 @@ function ahnenLayout(){
   P.forEach(p=>{if(!X.has(p)){X.set(p,0);Y.set(p,0)}});
   // Koordinaten
   P.forEach(p=>{p.gen=T.get(p);p.direkt=direct.has(p)||zentrum.has(p);p.x=X.get(p);p.y=Y.get(p)});
-  // Spaltenweise entzerren – Ehepaare bleiben als Einheit direkt nebeneinander; überlappungsfrei
-  const minG=H+30,cols=new Map();
-  P.forEach(p=>{const c=Math.round(p.x/COLW);if(!cols.has(c))cols.set(c,[]);cols.get(c).push(p)});
-  // Kernfamilie als ein Block: Partner oben, Träger, dann die Geschwister (jüngste Gen.)
-  const kern=[...virg,traeger,...bros].filter(p=>X.get(p)===0),kernSet=new Set(kern);
-  cols.forEach(list=>{
-    const us=[],seen=new Set();
-    list.slice().sort((a,b)=>a.y-b.y).forEach(p=>{if(seen.has(p))return;
+  // Y von der Mitte nach außen: jedes Paar mittig auf seine Kinder, Geschwister gruppiert, überlappungsfrei
+  const minG=H+30,COL=p=>Math.round(p.x/COLW),bycol=new Map();
+  P.forEach(p=>{const c=COL(p);(bycol.get(c)||bycol.set(c,[]).get(c)).push(p);p.y0=p.y});
+  const kern=[...virg,traeger,...bros].filter(p=>X.get(p)===0),kernSet=new Set(kern),platz=new Set();
+  [...bycol.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b)).forEach(c=>{
+    const list=bycol.get(c),us=[],seen=new Set();
+    list.slice().sort((a,b)=>a.y0-b.y0).forEach(p=>{if(seen.has(p))return;
       if(kernSet.has(p)){const blk=kern.filter(q=>list.includes(q));us.push(blk);blk.forEach(q=>seen.add(q));return}
-      const sp=p.partner.find(q=>Math.round(q.x/COLW)===Math.round(p.x/COLW)&&list.includes(q)&&!seen.has(q)&&!kernSet.has(q));
-      if(sp){us.push(p.y<=sp.y?[p,sp]:[sp,p]);seen.add(p);seen.add(sp)}else{us.push([p]);seen.add(p)}});
-    us.forEach(u=>u.ty=mittel(u.map(p=>p.y)));
+      const sp=p.partner.find(q=>COL(q)===c&&list.includes(q)&&!seen.has(q)&&!kernSet.has(q));
+      if(sp){us.push(p.y0<=sp.y0?[p,sp]:[sp,p]);seen.add(p);seen.add(sp)}else{us.push([p]);seen.add(p)}});
+    us.forEach(u=>{
+      const kids=[...new Set(u.flatMap(p=>p.kinder))].filter(k=>platz.has(k)),
+        anc=u.find(p=>Pget(p.r['Vater-ID'])||Pget(p.r['Mutter-ID'])),
+        par=anc?[Pget(anc.r['Vater-ID']),Pget(anc.r['Mutter-ID'])].filter(Boolean):[];
+      // Ziel: hat Kinder -> mittig darauf; sonst Blatt-Kind -> an Elternposition (gruppiert Geschwister); sonst eigene Lage
+      u.ty=kids.length?mittel(kids.map(k=>k.y)):par.length?mittel(par.map(e=>e.y0)):mittel(u.map(p=>p.y0));});
     us.sort((a,b)=>a.ty-b.ty);
-    const m0=mittel(list.map(p=>p.y));let y=-1e9;
-    us.forEach(u=>{const uy=Math.max(u.ty-(u.length-1)*ROWH/2,y+minG);u.forEach((p,i)=>p.y=uy+i*ROWH);y=uy+(u.length-1)*ROWH});
-    const d=mittel(list.map(p=>p.y))-m0;list.forEach(p=>p.y-=d)});
+    let y=-1e9;
+    us.forEach(u=>{const uy=Math.max(u.ty-(u.length-1)*ROWH/2,y+minG);u.forEach((p,i)=>{p.y=uy+i*ROWH;platz.add(p)});y=uy+(u.length-1)*ROWH});
+  });
   // Bounds
   let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
   P.forEach(p=>{minx=Math.min(minx,p.x);miny=Math.min(miny,p.y);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
