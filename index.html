@@ -54,6 +54,9 @@ h1{font-size:24px;line-height:1.2;margin:0 0 14px}
 #hinweise:empty{display:none}
 [hidden]{display:none!important}
 .p.lose{border-style:dashed}
+.p.belegt{box-shadow:0 0 0 2px #e4b24a,0 0 20px -4px #e4b24a99}
+.p.belegt:hover{box-shadow:0 0 0 2px #f0c667,0 0 26px -3px #e4b24a}
+.p.hatdok::after{content:"";position:absolute;top:11px;right:12px;width:9px;height:9px;border-radius:50%;background:#e4b24a;box-shadow:0 0 7px #e4b24a}
 .p.pause{border:5px solid #ff9a1f;padding:0 10.5px}
 .p.ziel{box-shadow:0 0 0 5px var(--link)}
 .p.gezogen{opacity:.35}
@@ -312,10 +315,20 @@ function ahnenLayout(){
       X.set(p,xx);if(extraY.has(ref))extraY.set(p,extraY.get(ref))}});
   P.forEach(p=>{if(!X.has(p))X.set(p,0)});
   // Koordinaten + Direkt-Markierung
-  let minx=1e9,maxx=-1e9,maxy=0;
   P.forEach(p=>{p.gen=maxT-T.get(p);p.direkt=direct.has(p)||zentrum.has(p);
-    p.x=X.get(p);p.y=(maxT-T.get(p))*DY+(extraY.get(p)||0);
-    minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
+    p.x=X.get(p);p.y=(maxT-T.get(p))*DY+(extraY.get(p)||0)});
+  // Überlappungen auflösen: Kollaterale weichen horizontal aus, direkte Ahnen bleiben fest
+  const GX=46,GY=30,box=[...P.values()];
+  for(let it=0;it<150;it++){let moved=false;
+    for(let i=0;i<box.length;i++)for(let j=i+1;j<box.length;j++){const a=box[i],b=box[j],dx=a.x-b.x,dy=a.y-b.y;
+      if(Math.abs(dx)<B+GX&&Math.abs(dy)<H+GY){
+        if(a.direkt&&b.direkt)continue;
+        const s=(B+GX)-Math.abs(dx),dir=dx===0?((a.seite||0)>=0?1:-1):(dx>0?1:-1);
+        if(a.direkt)b.x-=dir*s;else if(b.direkt)a.x+=dir*s;else{a.x+=dir*s/2;b.x-=dir*s/2}
+        moved=true}}
+    if(!moved)break}
+  let minx=1e9,maxx=-1e9,maxy=0;
+  P.forEach(p=>{minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
   P.forEach(p=>p.x-=minx);
   gross={w:maxx-minx,h:maxy};
 }
@@ -344,7 +357,9 @@ function zeichnen(){
     if(!r.Geboren&&!r.Gestorben&&z)t.append(el('span',z,'o'));
     if(r.Beruf)t.append(el('span',r.Beruf,'o'));
     b.append(el('span',initialen(p),'i'),t);if(/pausiert/i.test(r.Recherche||''))b.classList.add('pause');
-    b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+', Infos anzeigen');
+    const inhalt=r.Dokumente||r['Über die Person']||(p.infos&&p.infos.length)||r['Offene Fragen'];
+    if(inhalt)b.classList.add('belegt');if(r.Dokumente)b.classList.add('hatdok');
+    b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+(r.Dokumente?', mit Dokumenten':'')+', Infos anzeigen');
     b.onclick=()=>zeigen(p);b.onfocus=()=>{if(b.matches(':focus-visible'))sichtbar(p)};b._p=p;baum.append(b);p.knopf=b})
 }
 
