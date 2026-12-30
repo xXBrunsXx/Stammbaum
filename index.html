@@ -180,17 +180,28 @@ function teile(){
   for(const p of P.values())if(frei.has(p))los(p);
   return erg;
 }
-/* ---------- Seiten: väterlich (links, -1) / mütterlich (rechts, +1) / Mitte (0) ---------- */
+/* ---------- Seiten: eine Linie links (-1), eine rechts (+1), zentrale Familie in der Mitte (0) ----------
+   Geteilt wird am „Teilungspaar": entweder explizit über D.teilung=[linkeID,rechteID]
+   oder sonst an den Eltern der Startperson. So kann der Fächer z. B. bei den
+   Großeltern der jüngsten Generation geteilt werden, wenn eine Elternseite leer ist. */
 function seiten(){
   P.forEach(p=>{p.seite=0;p._s=false});
   const start=P.get(D.start);if(!start)return;
-  const dad=P.get(start.r['Vater-ID']),mom=P.get(start.r['Mutter-ID']);
-  start._s=true;if(mom)mom._s=true;
-  const flut=(root,val)=>{if(!root||root._s)return;const s=[root];
-    while(s.length){const p=s.pop();if(p._s)continue;p._s=true;p.seite=val;
-      [...p.eltern,...p.kinder,...p.partner].forEach(q=>{if(!q._s)s.push(q)})}};
-  flut(dad,-1);
-  if(mom){mom._s=false;flut(mom,1)}
+  const paar=(D.teilung&&D.teilung.length===2)?D.teilung:[start.r['Vater-ID'],start.r['Mutter-ID']];
+  const links=P.get(paar[0]),rechts=P.get(paar[1]);
+  // Mitte: Startperson und die Kinder des Teilungspaars samt deren Nachkommen und Partnern
+  const mitte=new Set(),s=[start];
+  [links,rechts].forEach(r=>{if(r)r.kinder.forEach(k=>s.push(k))});
+  while(s.length){const p=s.pop();if(!p||mitte.has(p))continue;mitte.add(p);
+    p.kinder.forEach(k=>s.push(k));p.partner.forEach(q=>s.push(q))}
+  mitte.forEach(p=>{p._s=true;p.seite=0});
+  // Die beiden Wurzeln festnageln, damit die Flut nicht über ihre Partnerkante überschwappt
+  if(links){links._s=true;links.seite=-1}
+  if(rechts){rechts._s=true;rechts.seite=1}
+  const flut=(root,val)=>{if(!root)return;const st=[root];
+    while(st.length){const p=st.pop();
+      [...p.eltern,...p.kinder,...p.partner].forEach(q=>{if(!q._s){q._s=true;q.seite=val;st.push(q)}})}};
+  flut(links,-1);flut(rechts,1);
 }
 function anordnen(g){
   // Paare und Mehrfachehen bleiben als Block zusammen
@@ -250,44 +261,91 @@ function daten(p){
 const initialen=p=>{const t=kurz(p).replace(/^(Dr\.|Frau|Witwe)\s+/,'').replace(/\s*(\/.*|\(\?\).*)$/,'').split(/[\s-]+/);return (t[0][0]+(t.length>1?t[t.length-1][0]:'')).toUpperCase()};
 const NS='http://www.w3.org/2000/svg';
 function form(tag,attr,in_){const e=document.createElementNS(NS,tag);for(const k in attr)e.setAttribute(k,attr[k]);if(in_)in_.append(e);return e}
+/* ---------- Ahnentafel-Layout: jüngste Generation mittig unten, Vorfahren fächern
+   symmetrisch nach oben auf (eine Linie links, eine rechts). ---------- */
+function ahnenLayout(){
+  const DX=B+74,DY=H+92,VR=H+22,Pget=id=>id?P.get(id):null;
+  seiten();
+  const start=P.get(D.start)||[...P.values()][0];
+  const hatA=p=>p&&(Pget(p.r['Vater-ID'])||Pget(p.r['Mutter-ID']));
+  const V0=Pget(start.r['Vater-ID']),M0=Pget(start.r['Mutter-ID']);
+  const traeger=hatA(M0)?M0:(hatA(V0)?V0:(M0||V0||start));
+  // tiefe (Abstand von der Startperson): Eltern +1, Kinder -1, Partner gleich
+  const T=new Map([[start,0]]);let q=[start];
+  while(q.length){const p=q.shift(),t=T.get(p),add=(x,tt)=>{if(x&&!T.has(x)){T.set(x,tt);q.push(x)}};
+    p.eltern.forEach(e=>add(e,t+1));p.kinder.forEach(k=>add(k,t-1));p.partner.forEach(w=>add(w,t))}
+  P.forEach(p=>{if(!T.has(p))T.set(p,0)});
+  for(let i=0;i<60;i++)P.forEach(p=>{p.eltern.forEach(e=>{if(T.get(e)<=T.get(p))T.set(e,T.get(p)+1)});p.partner.forEach(w=>{if(T.get(w)<T.get(p))T.set(w,T.get(p))})});
+  const maxT=Math.max(...[...T.values()]);
+  // direkte Ahnenlinie über den Träger
+  const direct=new Set();(function up(p){if(!p||direct.has(p))return;direct.add(p);up(Pget(p.r['Vater-ID']));up(Pget(p.r['Mutter-ID']))})(traeger);
+  // X: sauberes Pedigree am Träger (Vater links, Mutter rechts)
+  let slot=0;const X=new Map();
+  const px=p=>{if(X.has(p))return X.get(p);X.set(p,0);
+    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),ps=[v,m].filter(z=>z&&direct.has(z));
+    let x;if(ps.length===2)x=(px(v)+px(m))/2;else if(ps.length===1)x=px(ps[0]);else{x=slot*DX;slot++}
+    X.set(p,x);return x};
+  px(traeger);
+  const cx=X.get(traeger)||0;X.forEach((v,k)=>X.set(k,v-cx));
+  // Mitte: Träger bei 0, dessen Partner daneben, Startperson+Geschwister darunter
+  const bros=start.eltern.length?[...new Set(start.eltern.flatMap(e=>e.kinder))]:[start];
+  traeger.partner.filter(w=>!direct.has(w)).forEach((w,i)=>X.set(w,(i+1)*(B*0.66)));
+  const pat=traeger.partner.find(w=>X.has(w)&&!direct.has(w)),midB=((X.get(traeger)||0)+(pat?X.get(pat):0))/2;
+  bros.forEach((b,i)=>X.set(b,midB+(i-(bros.length-1)/2)*(B+34)));
+  const zentrum=new Set([traeger,...bros,...traeger.partner]);
+  // Kollaterale: direkte Geschwister vertikal nach außen stapeln
+  const stapel=new Map(),extraY=new Map();
+  const ankerVon=p=>{let a=null;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(e)e.kinder.forEach(k=>{if(direct.has(k)||k===traeger)a=k})});return a};
+  P.forEach(p=>{if(X.has(p)||direct.has(p)||zentrum.has(p))return;
+    const a=ankerVon(p);
+    if(a&&X.has(a)){const n=(stapel.get(a)||0)+1;stapel.set(a,n);
+      if(a===traeger){X.set(p,X.get(a)-n*(B+34));extraY.set(p,0)}
+      else{const au=X.get(a)<0?-1:1;X.set(p,X.get(a)+au*(B+18));extraY.set(p,n*VR*0.92)}}});
+  // Nachkommen/Partner der Kollateralen iterativ anhängen, Geschwister horizontal verteilen
+  const kidIx=new Map();
+  for(let pass=0;pass<6;pass++)P.forEach(p=>{if(X.has(p))return;
+    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),
+      ref=v&&X.has(v)?v:(m&&X.has(m)?m:p.partner.find(w=>X.has(w)));
+    if(ref){const au=X.get(ref)<0?-1:1;let xx=X.get(ref);
+      if(p.partner.includes(ref))xx+=au*(B+16);
+      else{const k=(kidIx.get(ref)||0);kidIx.set(ref,k+1);const dir=k%2?1:-1,mag=Math.ceil(k/2);xx+=dir*mag*(B+26)}
+      X.set(p,xx);if(extraY.has(ref))extraY.set(p,extraY.get(ref))}});
+  P.forEach(p=>{if(!X.has(p))X.set(p,0)});
+  // Koordinaten + Direkt-Markierung
+  let minx=1e9,maxx=-1e9,maxy=0;
+  P.forEach(p=>{p.gen=maxT-T.get(p);p.direkt=direct.has(p)||zentrum.has(p);
+    p.x=X.get(p);p.y=(maxT-T.get(p))*DY+(extraY.get(p)||0);
+    minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
+  P.forEach(p=>p.x-=minx);
+  gross={w:maxx-minx,h:maxy};
+}
 function zeichnen(){
   const baum=$('baum');baum.replaceChildren();
-  P.forEach(p=>p.direkt=false);const s=P.has(D.start)?[P.get(D.start)]:[];while(s.length){const p=s.pop();if(!p.direkt){p.direkt=true;s.push(...p.eltern)}}
-  const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),T=teile();seiten();const L=T.map(anordnen),h0=L[0],rechts=[...h0.rechts];
-  let w=h0.w;
-  // Nicht verbundene Personen dorthin, wo neben dem Baum Platz ist, möglichst nicht in die unterste Reihe
-  let links=rechts.map(()=>w),wo=0;const anzahl=rechts.length;
-  T.slice(1).forEach((g,n)=>{const l=L[n+1],tief=l.rechts.length;let r=-1;
-    while(rechts.length<tief){rechts.push(0);links.push(w)}
-    const oben=Math.max(0,Math.min(anzahl-1,rechts.length)-tief),passt=i=>l.rechts.every((_,t)=>rechts[i+t]+ABSTAND*2<=links[i+t]-l.w);
-    for(let i=oben;i>=0&&r<0;i--)if(passt(i))r=i;
-    if(r<0){links.forEach((x,i)=>{if(x<w)rechts[i]=w});w+=l.w+ABSTAND*2;links=links.map(()=>w);r=oben}
-    const x=Math.min(...l.rechts.map((_,t)=>links[r+t]))-l.w;
-    l.rechts.forEach((_,t)=>links[r+t]=x-ABSTAND);
-    g.forEach(p=>{p.x+=x;p.y+=r*(H+LUECKE);p.gen+=r;p.lose=true});
-    const t=el('p','Noch nicht eingeordnet','gruppe');t.style.left=x+'px';t.style.top=r*(H+LUECKE)-34+'px';baum.append(t)});
-  T.forEach((g,n)=>{const l=L[n],fertig=new Set();
-    l.F.forEach(f=>{const nah=f.e.length===2&&Math.abs(f.e[0].x-f.e[1].x)<B+PAAR+2,x=mittel(f.e.map(p=>p.x+B/2)),y=f.e[0].y+(nah?H/2:H);
-      f.k.forEach(k=>{const kx=k.x+B/2,d=(k.y-y)*.62;const e=form('path',{d:'M'+x+' '+y+'C'+x+' '+(y+d)+' '+kx+' '+(k.y-d*.75)+' '+kx+' '+k.y},svg);
-        if(/vermutet/i.test(k.r.Abstammung||''))e.setAttribute('stroke-dasharray','7 7')})});
-    // Verbindungen, die eine Reihe überspringen
-    g.forEach(p=>p.eltern.filter(e=>e.gen!==p.gen-1).forEach(e=>{const x=e.x+B/2,y=e.y+H,kx=p.x+B/2,d=(p.y-y)*.5;form('path',{d:'M'+x+' '+y+'C'+x+' '+(y+d)+' '+kx+' '+(p.y-d)+' '+kx+' '+p.y},svg)}));
-    g.forEach(p=>p.partner.forEach(q=>{if(p.gen<q.gen)form('path',{d:'M'+(p.x+B/2)+' '+(p.y+H/2)+'L'+(q.x+B/2)+' '+(q.y+H/2)},svg)}));
-    g.forEach(p=>p.partner.forEach(q=>{const id=[p.id,q.id].sort().join('|');if(fertig.has(id)||p.gen!==q.gen)return;fertig.add(id);
-      const[a,b]=p.x<q.x?[p,q]:[q,p],y=a.y+H/2;let hx,hy;
-      if(b.x-a.x<B+PAAR+2){const m=(a.x+B+b.x)/2;form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x},svg);form('circle',{cx:m,cy:y,r:6,fill:'#182033'},svg);hx=m;hy=y}
-      else{form('path',{d:'M'+(a.x+B/2)+' '+a.y+'v-14H'+(b.x+B/2)+'v14'},svg);hx=(a.x+b.x)/2+B/2;hy=a.y-14}
-      const he=a.r.Heirat||b.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=hx+'px';et.style.top=hy+'px';baum.append(et)}}));
-    g.forEach(p=>{const b=el('button','','p'+(p.lose?' lose':'')),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r,ort=r.Geburtsort||r.Sterbeort;
-      b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
-      t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));
-      const linie=(sym,dat,ort)=>{const teile=[dat,ort].filter(Boolean);if(teile.length)t.append(el('span',sym+' '+teile.join(' · '),'o'))};
-      linie('*',r.Geboren,r.Geburtsort);linie('†',r.Gestorben,r.Sterbeort);
-      if(!r.Geboren&&!r.Gestorben&&z)t.append(el('span',z,'o'));
-      if(r.Beruf)t.append(el('span',r.Beruf,'o'));
-      b.append(el('span',initialen(p),'i'),t);if(/pausiert/i.test(r.Recherche||''))b.classList.add('pause');b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+(r.Recherche?', Recherche '+r.Recherche:'')+', Infos anzeigen');
-      b.onclick=()=>zeigen(p);b.onfocus=()=>{if(b.matches(':focus-visible'))sichtbar(p)};b._p=p;baum.append(b);p.knopf=b})});
-  gross={w,h:rechts.length*(H+LUECKE)-LUECKE};
+  const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),Pget=id=>id?P.get(id):null;
+  ahnenLayout();
+  // Eltern -> Kind, rechtwinklige Klammern
+  P.forEach(p=>{if(p.x==null)return;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(!e||e.x==null)return;
+    const x1=e.x+B/2,y1=e.y+H,x2=p.x+B/2,y2=p.y,my=(y1+y2)/2,stark=p.direkt&&e.direkt;
+    const path=form('path',{d:'M'+x1+' '+y1+'V'+my+'H'+x2+'V'+y2,stroke:stark?'#9fb0dc':'#49536f','stroke-width':stark?3.2:2},svg);
+    if(/vermutet/i.test(p.r.Abstammung||''))path.setAttribute('stroke-dasharray','7 7')})});
+  // Partner-Linie nur bei benachbarten Paaren derselben Reihe
+  const fertig=new Set();
+  P.forEach(p=>p.partner.forEach(qq=>{const id=[p.id,qq.id].sort().join('|');if(fertig.has(id))return;fertig.add(id);
+    if(p.x==null||qq.x==null||Math.abs(p.y-qq.y)>6)return;const[a,b]=p.x<qq.x?[p,qq]:[qq,p];
+    if(b.x-a.x>B+PAAR+6)return;const y=a.y+H/2,m=(a.x+B+b.x)/2;
+    form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x,stroke:'#9fb0dc','stroke-width':3.2},svg);
+    const he=a.r.Heirat||b.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=m+'px';et.style.top=y+'px';baum.append(et)}}));
+  // Personenkarten
+  P.forEach(p=>{const b=el('button','','p'),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r;
+    b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
+    t.append(el('b',kurz(p)));if(r.Geburtsname)t.append(el('span','geb. '+r.Geburtsname));
+    const linie=(sym,dat,ort)=>{const teile=[dat,ort].filter(Boolean);if(teile.length)t.append(el('span',sym+' '+teile.join(' · '),'o'))};
+    linie('*',r.Geboren,r.Geburtsort);linie('†',r.Gestorben,r.Sterbeort);
+    if(!r.Geboren&&!r.Gestorben&&z)t.append(el('span',z,'o'));
+    if(r.Beruf)t.append(el('span',r.Beruf,'o'));
+    b.append(el('span',initialen(p),'i'),t);if(/pausiert/i.test(r.Recherche||''))b.classList.add('pause');
+    b.setAttribute('aria-label',(r.Name||p.id)+(z?', '+z:'')+', Infos anzeigen');
+    b.onclick=()=>zeigen(p);b.onfocus=()=>{if(b.matches(':focus-visible'))sichtbar(p)};b._p=p;baum.append(b);p.knopf=b})
 }
 
 /* ---------- Verschieben und Zoomen ---------- */
