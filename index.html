@@ -267,87 +267,90 @@ function form(tag,attr,in_){const e=document.createElementNS(NS,tag);for(const k
 /* ---------- Ahnentafel-Layout: jüngste Generation mittig unten, Vorfahren fächern
    symmetrisch nach oben auf (eine Linie links, eine rechts). ---------- */
 function ahnenLayout(){
-  const DX=B+74,DY=H+92,VR=H+22,Pget=id=>id?P.get(id):null;
+  const COLW=B+104,ROWH=H+34,Pget=id=>id?P.get(id):null;
   seiten();
   const start=P.get(D.start)||[...P.values()][0];
-  const hatA=p=>p&&(Pget(p.r['Vater-ID'])||Pget(p.r['Mutter-ID']));
-  const V0=Pget(start.r['Vater-ID']),M0=Pget(start.r['Mutter-ID']);
-  const traeger=hatA(M0)?M0:(hatA(V0)?V0:(M0||V0||start));
-  // tiefe (Abstand von der Startperson): Eltern +1, Kinder -1, Partner gleich
+  // tiefe = Generationsabstand von der jüngsten Generation
   const T=new Map([[start,0]]);let q=[start];
   while(q.length){const p=q.shift(),t=T.get(p),add=(x,tt)=>{if(x&&!T.has(x)){T.set(x,tt);q.push(x)}};
     p.eltern.forEach(e=>add(e,t+1));p.kinder.forEach(k=>add(k,t-1));p.partner.forEach(w=>add(w,t))}
   P.forEach(p=>{if(!T.has(p))T.set(p,0)});
   for(let i=0;i<60;i++)P.forEach(p=>{p.eltern.forEach(e=>{if(T.get(e)<=T.get(p))T.set(e,T.get(p)+1)});p.partner.forEach(w=>{if(T.get(w)<T.get(p))T.set(w,T.get(p))})});
-  const maxT=Math.max(...[...T.values()]);
-  // direkte Ahnenlinie über den Träger
-  const direct=new Set();(function up(p){if(!p||direct.has(p))return;direct.add(p);up(Pget(p.r['Vater-ID']));up(Pget(p.r['Mutter-ID']))})(traeger);
-  // X: sauberes Pedigree am Träger (Vater links, Mutter rechts)
-  let slot=0;const X=new Map();
-  const px=p=>{if(X.has(p))return X.get(p);X.set(p,0);
-    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),ps=[v,m].filter(z=>z&&direct.has(z));
-    let x;if(ps.length===2)x=(px(v)+px(m))/2;else if(ps.length===1)x=px(ps[0]);else{x=slot*DX;slot++}
-    X.set(p,x);return x};
-  px(traeger);
-  const cx=X.get(traeger)||0;X.forEach((v,k)=>X.set(k,v-cx));
-  // Mitte: Träger bei 0, dessen Partner daneben, Startperson+Geschwister darunter
+  // Teilungspaar = Wurzeln der beiden Linien (links/rechts)
+  const paar=(D.teilung&&D.teilung.length===2)?D.teilung:[start.r['Vater-ID'],start.r['Mutter-ID']];
+  const Lroot=Pget(paar[0]),Rroot=Pget(paar[1]);
+  let traeger=(Lroot&&Rroot)?Lroot.kinder.find(k=>Rroot.kinder.includes(k)):null;
+  traeger=traeger||Pget(start.r['Mutter-ID'])||Pget(start.r['Vater-ID'])||start;
+  const tTr=T.get(traeger);
+  // direkte Ahnen je Linie
+  const ahnen=root=>{const s=new Set();(function up(p){if(!p||s.has(p))return;s.add(p);up(Pget(p.r['Vater-ID']));up(Pget(p.r['Mutter-ID']))})(root);return s};
+  const dirL=ahnen(Lroot),dirR=ahnen(Rroot),direct=new Set([...dirL,...dirR,traeger]);
+  // Y: tidy je Linie (vertikal), Wurzel auf 0 zentriert
+  const Y=new Map();let slot=0;
+  const tidy=(p,set)=>{if(Y.has(p))return Y.get(p);Y.set(p,0);
+    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),ps=[v,m].filter(z=>z&&set.has(z));
+    let y;if(ps.length===2)y=(tidy(v,set)+tidy(m,set))/2;else if(ps.length===1)y=tidy(ps[0],set);else{y=slot*ROWH;slot++}
+    Y.set(p,y);return y};
+  slot=0;if(Lroot)tidy(Lroot,dirL);const ly=Lroot?Y.get(Lroot):0;dirL.forEach(p=>Y.set(p,Y.get(p)-ly));
+  slot=0;if(Rroot)tidy(Rroot,dirR);const ry=Rroot?Y.get(Rroot):0;dirR.forEach(p=>Y.set(p,Y.get(p)-ry));
+  // X: Generation -> Spalte (links negativ, rechts positiv); alles auf festem Spaltenraster
+  const X=new Map();
+  dirL.forEach(p=>X.set(p,-(T.get(p)-tTr)*COLW));
+  dirR.forEach(p=>X.set(p,+(T.get(p)-tTr)*COLW));
+  X.set(traeger,0);Y.set(traeger,0);
+  // zentrale Familie (Mitte-Spalte): Partner darüber, jüngste Generation darunter
   const bros=start.eltern.length?[...new Set(start.eltern.flatMap(e=>e.kinder))]:[start];
-  traeger.partner.filter(w=>!direct.has(w)).forEach((w,i)=>X.set(w,(i+1)*(B*0.66)));
-  const pat=traeger.partner.find(w=>X.has(w)&&!direct.has(w)),midB=((X.get(traeger)||0)+(pat?X.get(pat):0))/2;
-  bros.forEach((b,i)=>X.set(b,midB+(i-(bros.length-1)/2)*(B+34)));
-  const zentrum=new Set([traeger,...bros,...traeger.partner]);
-  // Kollaterale: direkte Geschwister vertikal nach außen stapeln
-  const stapel=new Map(),extraY=new Map();
-  const ankerVon=p=>{let a=null;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(e)e.kinder.forEach(k=>{if(direct.has(k)||k===traeger)a=k})});return a};
+  const virg=traeger.partner.filter(w=>!direct.has(w));
+  virg.forEach((w,i)=>{X.set(w,0);Y.set(w,-(i+1)*ROWH)});
+  bros.forEach((b,i)=>{X.set(b,0);Y.set(b,(i+1)*ROWH)});
+  const zentrum=new Set([traeger,...bros,...virg]);
+  // Kollaterale: in ihre Generationsspalte, Startwert y am direkten Geschwister
+  const ankerVon=p=>{let a=null;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(e)e.kinder.forEach(k=>{if(direct.has(k))a=k})});return a};
+  const seiteVon=p=>p.seite||(dirL.has(ankerVon(p))?-1:dirR.has(ankerVon(p))?1:0);
   P.forEach(p=>{if(X.has(p)||direct.has(p)||zentrum.has(p))return;
-    const a=ankerVon(p);
-    if(a&&X.has(a)){const n=(stapel.get(a)||0)+1;stapel.set(a,n);
-      if(a===traeger){X.set(p,X.get(a)-n*(B+34));extraY.set(p,0)}
-      else{const au=X.get(a)<0?-1:1;X.set(p,X.get(a)+au*(B+18));extraY.set(p,n*VR*0.92)}}});
-  // Nachkommen/Partner der Kollateralen iterativ anhängen, Geschwister horizontal verteilen
-  const kidIx=new Map();
+    const a=ankerVon(p);if(!a)return; // nur direkte Geschwister eines Ahnen hier platzieren
+    const s=seiteVon(p);
+    X.set(p,s*(T.get(p)-tTr)*COLW);Y.set(p,Y.has(a)?Y.get(a):0)});
+  // Kollateral-Nachkommen/Partner iterativ: bleiben in der Spalte ihres Abzweigs (gleiche Seite)
   for(let pass=0;pass<6;pass++)P.forEach(p=>{if(X.has(p))return;
-    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),
-      ref=v&&X.has(v)?v:(m&&X.has(m)?m:p.partner.find(w=>X.has(w)));
-    if(ref){const au=X.get(ref)<0?-1:1;let xx=X.get(ref);
-      if(p.partner.includes(ref))xx+=au*(B+16);
-      else{const k=(kidIx.get(ref)||0);kidIx.set(ref,k+1);const dir=k%2?1:-1,mag=Math.ceil(k/2);xx+=dir*mag*(B+26)}
-      X.set(p,xx);if(extraY.has(ref))extraY.set(p,extraY.get(ref))}});
-  P.forEach(p=>{if(!X.has(p))X.set(p,0)});
-  // Koordinaten + Direkt-Markierung
-  P.forEach(p=>{p.gen=maxT-T.get(p);p.direkt=direct.has(p)||zentrum.has(p);
-    p.x=X.get(p);p.y=(maxT-T.get(p))*DY+(extraY.get(p)||0)});
-  // Überlappungen auflösen: Kollaterale weichen horizontal aus, direkte Ahnen bleiben fest
-  const GX=46,GY=30,box=[...P.values()];
-  for(let it=0;it<150;it++){let moved=false;
-    for(let i=0;i<box.length;i++)for(let j=i+1;j<box.length;j++){const a=box[i],b=box[j],dx=a.x-b.x,dy=a.y-b.y;
-      if(Math.abs(dx)<B+GX&&Math.abs(dy)<H+GY){
-        if(a.direkt&&b.direkt)continue;
-        const s=(B+GX)-Math.abs(dx),dir=dx===0?((a.seite||0)>=0?1:-1):(dx>0?1:-1);
-        if(a.direkt)b.x-=dir*s;else if(b.direkt)a.x+=dir*s;else{a.x+=dir*s/2;b.x-=dir*s/2}
-        moved=true}}
-    if(!moved)break}
-  let minx=1e9,maxx=-1e9,maxy=0;
-  P.forEach(p=>{minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
-  P.forEach(p=>p.x-=minx);
-  gross={w:maxx-minx,h:maxy};
+    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),ref=v&&X.has(v)?v:(m&&X.has(m)?m:p.partner.find(w=>X.has(w)));
+    if(ref){X.set(p,X.get(ref));Y.set(p,Y.get(ref))}});
+  P.forEach(p=>{if(!X.has(p)){X.set(p,0);Y.set(p,0)}});
+  // Koordinaten
+  P.forEach(p=>{p.gen=T.get(p);p.direkt=direct.has(p)||zentrum.has(p);p.x=X.get(p);p.y=Y.get(p)});
+  // Spaltenweise vertikale Entzerrung -> garantiert überlappungsfrei (Spalten >= COLW auseinander)
+  const minG=H+30,cols=new Map();
+  P.forEach(p=>{const c=Math.round(p.x/COLW);if(!cols.has(c))cols.set(c,[]);cols.get(c).push(p)});
+  cols.forEach(list=>{list.sort((a,b)=>a.y-b.y||a.gen-b.gen);
+    const m0=mittel(list.map(p=>p.y));
+    for(let i=1;i<list.length;i++)if(list[i].y<list[i-1].y+minG)list[i].y=list[i-1].y+minG;
+    const d=mittel(list.map(p=>p.y))-m0;list.forEach(p=>p.y-=d)});
+  // Bounds
+  let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
+  P.forEach(p=>{minx=Math.min(minx,p.x);miny=Math.min(miny,p.y);maxx=Math.max(maxx,p.x+B);maxy=Math.max(maxy,p.y+H)});
+  P.forEach(p=>{p.x-=minx;p.y-=miny});
+  gross={w:maxx-minx,h:maxy-miny};
 }
 function zeichnen(){
   const baum=$('baum');baum.replaceChildren();
   const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),Pget=id=>id?P.get(id):null;
   ahnenLayout();
-  // Eltern -> Kind, rechtwinklige Klammern
+  // Eltern (außen) -> Kind (Richtung Mitte): waagerechte Klammern, in der Mittelspalte senkrecht
   P.forEach(p=>{if(p.x==null)return;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(!e||e.x==null)return;
-    const x1=e.x+B/2,y1=e.y+H,x2=p.x+B/2,y2=p.y,my=(y1+y2)/2,stark=p.direkt&&e.direkt;
-    const path=form('path',{d:'M'+x1+' '+y1+'V'+my+'H'+x2+'V'+y2,stroke:stark?'#9fb0dc':'#49536f','stroke-width':stark?3.2:2},svg);
+    const stark=p.direkt&&e.direkt;let d;
+    if(Math.abs(e.x-p.x)<10){const x=e.x+B/2,y1=e.y<p.y?e.y+H:e.y,y2=e.y<p.y?p.y:p.y+H;d='M'+x+' '+y1+'V'+y2}
+    else{const links=e.x<p.x,x1=links?e.x+B:e.x,x2=links?p.x:p.x+B,y1=e.y+H/2,y2=p.y+H/2,mx=(x1+x2)/2;d='M'+x1+' '+y1+'H'+mx+'V'+y2+'H'+x2}
+    const path=form('path',{d,stroke:stark?'#9fb0dc':'#49536f','stroke-width':stark?3.2:2},svg);
     if(/vermutet/i.test(p.r.Abstammung||''))path.setAttribute('stroke-dasharray','7 7')})});
-  // Partner-Linie nur bei benachbarten Paaren derselben Reihe
+  // Partner-Verbindung nur zwischen benachbarten Paaren
   const fertig=new Set();
   P.forEach(p=>p.partner.forEach(qq=>{const id=[p.id,qq.id].sort().join('|');if(fertig.has(id))return;fertig.add(id);
-    if(p.x==null||qq.x==null||Math.abs(p.y-qq.y)>6)return;const[a,b]=p.x<qq.x?[p,qq]:[qq,p];
-    if(b.x-a.x>B+PAAR+6)return;const y=a.y+H/2,m=(a.x+B+b.x)/2;
-    form('path',{d:'M'+(a.x+B)+' '+y+'H'+b.x,stroke:'#9fb0dc','stroke-width':3.2},svg);
-    const he=a.r.Heirat||b.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=m+'px';et.style.top=y+'px';baum.append(et)}}));
+    if(p.x==null||qq.x==null)return;const dx=Math.abs(p.x-qq.x),dy=Math.abs(p.y-qq.y);
+    if(dx>B*0.8||dy>(H+34)*2.3)return;let d,mx,my;
+    if(dx<10){const x=p.x+B/2,[a,b]=p.y<qq.y?[p,qq]:[qq,p];d='M'+x+' '+(a.y+H)+'V'+b.y;mx=x;my=(a.y+H+b.y)/2}
+    else{const y=p.y+H/2,[a,b]=p.x<qq.x?[p,qq]:[qq,p];d='M'+(a.x+B)+' '+y+'H'+b.x;mx=(a.x+B+b.x)/2;my=y}
+    form('path',{d,stroke:'#9fb0dc','stroke-width':3.2},svg);
+    const he=p.r.Heirat||qq.r.Heirat;if(he){const hd=(he.match(/\d\d?\.\d\d?\.\d{4}/)||he.match(/\d{4}/)||[he])[0];const et=el('div','⚭ '+hd,'heirat');et.style.left=mx+'px';et.style.top=my+'px';baum.append(et)}}));
   // Personenkarten
   P.forEach(p=>{const b=el('button','','p'),f=FARBEN[p.gen%FARBEN.length],t=el('span','','t'),z=daten(p),r=p.r;
     b.type='button';b.style.left=p.x+'px';b.style.top=p.y+'px';b.style.setProperty('--f',f[0]);b.style.setProperty('--g',f[1]);
