@@ -304,17 +304,13 @@ function ahnenLayout(){
   virg.forEach((w,i)=>{X.set(w,0);Y.set(w,-(i+1)*ROWH)});
   bros.forEach((b,i)=>{X.set(b,0);Y.set(b,(i+1)*ROWH)});
   const zentrum=new Set([traeger,...bros,...virg]);
-  // Kollaterale: in ihre Generationsspalte, Startwert y am direkten Geschwister
-  const ankerVon=p=>{let a=null;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(e)e.kinder.forEach(k=>{if(direct.has(k))a=k})});return a};
-  const seiteVon=p=>p.seite||(dirL.has(ankerVon(p))?-1:dirR.has(ankerVon(p))?1:0);
-  P.forEach(p=>{if(X.has(p)||direct.has(p)||zentrum.has(p))return;
-    const a=ankerVon(p);if(!a)return; // nur direkte Geschwister eines Ahnen hier platzieren
-    const s=seiteVon(p);
-    X.set(p,s*(T.get(p)-tTr)*COLW);Y.set(p,Y.has(a)?Y.get(a):0)});
-  // Kollateral-Nachkommen/Partner iterativ: bleiben in der Spalte ihres Abzweigs (gleiche Seite)
-  for(let pass=0;pass<6;pass++)P.forEach(p=>{if(X.has(p))return;
-    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),ref=v&&X.has(v)?v:(m&&X.has(m)?m:p.partner.find(w=>X.has(w)));
-    if(ref){X.set(p,X.get(ref));Y.set(p,Y.get(ref))}});
+  // Kollaterale: Spalte = ECHTE Generation (jede Generation in genau einer Spalte).
+  // y nahe der eigenen Familie; mehrere Pässe, damit tiefe Ketten anschließen.
+  for(let pass=0;pass<14;pass++)P.forEach(p=>{if(X.has(p)||direct.has(p)||zentrum.has(p))return;
+    const v=Pget(p.r['Vater-ID']),m=Pget(p.r['Mutter-ID']),refs=[v,m,...p.partner,...p.kinder].filter(z=>z&&Y.has(z));
+    if(!refs.length)return;
+    const s=p.seite||(X.get(refs[0])<0?-1:X.get(refs[0])>0?1:0);
+    X.set(p,s*Math.max(0,T.get(p)-tTr)*COLW);Y.set(p,mittel(refs.map(z=>Y.get(z))))});
   P.forEach(p=>{if(!X.has(p)){X.set(p,0);Y.set(p,0)}});
   // Koordinaten
   P.forEach(p=>{p.gen=T.get(p);p.direkt=direct.has(p)||zentrum.has(p);p.x=X.get(p);p.y=Y.get(p)});
