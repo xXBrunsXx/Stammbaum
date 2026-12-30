@@ -279,7 +279,7 @@ function ahnenLayout(){
   // Teilungspaar = Wurzeln der beiden Linien (links/rechts)
   const paar=(D.teilung&&D.teilung.length===2)?D.teilung:[start.r['Vater-ID'],start.r['Mutter-ID']];
   const Lroot=Pget(paar[0]),Rroot=Pget(paar[1]);
-  let traeger=(Lroot&&Rroot)?Lroot.kinder.find(k=>Rroot.kinder.includes(k)):null;
+  let traeger=(Lroot&&Rroot)?(start.eltern.find(e=>Lroot.kinder.includes(e)&&Rroot.kinder.includes(e))||Lroot.kinder.find(k=>Rroot.kinder.includes(k))):null;
   traeger=traeger||Pget(start.r['Mutter-ID'])||Pget(start.r['Vater-ID'])||start;
   const tTr=T.get(traeger);
   // direkte Ahnen je Linie
@@ -314,12 +314,21 @@ function ahnenLayout(){
   P.forEach(p=>{if(!X.has(p)){X.set(p,0);Y.set(p,0)}});
   // Koordinaten
   P.forEach(p=>{p.gen=T.get(p);p.direkt=direct.has(p)||zentrum.has(p);p.x=X.get(p);p.y=Y.get(p)});
-  // Spaltenweise vertikale Entzerrung -> garantiert überlappungsfrei (Spalten >= COLW auseinander)
+  // Spaltenweise entzerren – Ehepaare bleiben als Einheit direkt nebeneinander; überlappungsfrei
   const minG=H+30,cols=new Map();
   P.forEach(p=>{const c=Math.round(p.x/COLW);if(!cols.has(c))cols.set(c,[]);cols.get(c).push(p)});
-  cols.forEach(list=>{list.sort((a,b)=>a.y-b.y||a.gen-b.gen);
-    const m0=mittel(list.map(p=>p.y));
-    for(let i=1;i<list.length;i++)if(list[i].y<list[i-1].y+minG)list[i].y=list[i-1].y+minG;
+  // Kernfamilie als ein Block: Partner oben, Träger, dann die Geschwister (jüngste Gen.)
+  const kern=[...virg,traeger,...bros].filter(p=>X.get(p)===0),kernSet=new Set(kern);
+  cols.forEach(list=>{
+    const us=[],seen=new Set();
+    list.slice().sort((a,b)=>a.y-b.y).forEach(p=>{if(seen.has(p))return;
+      if(kernSet.has(p)){const blk=kern.filter(q=>list.includes(q));us.push(blk);blk.forEach(q=>seen.add(q));return}
+      const sp=p.partner.find(q=>Math.round(q.x/COLW)===Math.round(p.x/COLW)&&list.includes(q)&&!seen.has(q)&&!kernSet.has(q));
+      if(sp){us.push(p.y<=sp.y?[p,sp]:[sp,p]);seen.add(p);seen.add(sp)}else{us.push([p]);seen.add(p)}});
+    us.forEach(u=>u.ty=mittel(u.map(p=>p.y)));
+    us.sort((a,b)=>a.ty-b.ty);
+    const m0=mittel(list.map(p=>p.y));let y=-1e9;
+    us.forEach(u=>{const uy=Math.max(u.ty-(u.length-1)*ROWH/2,y+minG);u.forEach((p,i)=>p.y=uy+i*ROWH);y=uy+(u.length-1)*ROWH});
     const d=mittel(list.map(p=>p.y))-m0;list.forEach(p=>p.y-=d)});
   // Bounds
   let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
@@ -331,13 +340,17 @@ function zeichnen(){
   const baum=$('baum');baum.replaceChildren();
   const svg=form('svg',{'aria-hidden':'true',width:1,height:1},baum),Pget=id=>id?P.get(id):null;
   ahnenLayout();
-  // Eltern (außen) -> Kind (Richtung Mitte): waagerechte Klammern, in der Mittelspalte senkrecht
-  P.forEach(p=>{if(p.x==null)return;[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].forEach(e=>{if(!e||e.x==null)return;
-    const stark=p.direkt&&e.direkt;let d;
-    if(Math.abs(e.x-p.x)<10){const x=e.x+B/2,y1=e.y<p.y?e.y+H:e.y,y2=e.y<p.y?p.y:p.y+H;d='M'+x+' '+y1+'V'+y2}
-    else{const links=e.x<p.x,x1=links?e.x+B:e.x,x2=links?p.x:p.x+B,y1=e.y+H/2,y2=p.y+H/2,mx=(x1+x2)/2;d='M'+x1+' '+y1+'H'+mx+'V'+y2+'H'+x2}
+  // Abstammung: vom Elternpaar zum gemeinsamen Kind (eine Linie je Paar; an der Naht je Elternteil)
+  const kante=(ex,ey,p,stark)=>{const cy=p.y+H/2;let d;
+    if(Math.abs(ex-p.x)<10)d='M'+(ex+B/2)+' '+ey+'V'+cy;
+    else{const links=ex<p.x,x1=links?ex+B:ex,x2=links?p.x:p.x+B,mx=(x1+x2)/2;d='M'+x1+' '+ey+'H'+mx+'V'+cy+'H'+x2}
     const path=form('path',{d,stroke:stark?'#9fb0dc':'#49536f','stroke-width':stark?3.2:2},svg);
-    if(/vermutet/i.test(p.r.Abstammung||''))path.setAttribute('stroke-dasharray','7 7')})});
+    if(/vermutet/i.test(p.r.Abstammung||''))path.setAttribute('stroke-dasharray','7 7')};
+  P.forEach(p=>{if(p.x==null)return;
+    const par=[Pget(p.r['Vater-ID']),Pget(p.r['Mutter-ID'])].filter(e=>e&&e.x!=null);
+    if(!par.length)return;const stark=p.direkt&&par.every(e=>e.direkt);
+    if(par.length<2||Math.abs(par[0].x-par[1].x)<10)kante(mittel(par.map(e=>e.x)),mittel(par.map(e=>e.y))+H/2,p,stark);
+    else par.forEach(e=>kante(e.x,e.y+H/2,p,stark))});
   // Partner-Verbindung nur zwischen benachbarten Paaren
   const fertig=new Set();
   P.forEach(p=>p.partner.forEach(qq=>{const id=[p.id,qq.id].sort().join('|');if(fertig.has(id))return;fertig.add(id);
